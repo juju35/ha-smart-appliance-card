@@ -744,11 +744,13 @@ export class HomeConnectBaseCard extends HTMLElement {
     var controls = '';
     // Before starting: the delay (« Ends at 18:00 » or « Starts at 01:00 »), sent with the start.
     if (running) this._delayAt = null;
-    var delayHtml = c.show_controls && online && powerOn && !running ? this._delayHtml(ent) : '';
-    if (delayHtml) this._ticking = true;
+    var delayHtml = '';
     if (c.show_controls && online && powerOn) {
       var ab = this._actionButtons(ent, state, running, false);
       var btns = ab.btns;
+      // Not while remote start is off: Start is disabled then.
+      if (!running && ab.remoteOk) delayHtml = this._delayHtml(ent);
+      if (delayHtml) this._ticking = true;
       if (running && this._cmd('stop')) {
         var confirming = this._confirming === 'stop';
         btns.push(`<button class="btn danger${confirming ? ' armed' : ''}" data-action="stop"><ha-icon icon="mdi:stop"></ha-icon>${this._t(confirming ? 'confirm' : 'stop')}</button>`);
@@ -1016,22 +1018,24 @@ export class HomeConnectBaseCard extends HTMLElement {
     var unit = { s: 1, min: 60, h: 3600 }[s.attributes.unit_of_measurement] || 1;
     var base = Number(s.state) * unit;
     if (!Number.isFinite(base)) return null;
-    // A choice made for another program, or a time already past, is dropped.
+    // A choice made for another program, or a time that has passed, is dropped.
     var prog = this._val(r.ent.selected_program);
     if (this._delayProg !== prog) { this._delayProg = prog; this._delayAt = null; }
     var now = Date.now();
-    if (this._delayAt != null && this._delayAt - now < 60000) this._delayAt = null;
+    if (this._delayAt != null && this._delayAt <= now) this._delayAt = null;
     var finishMode = /finish/.test(this._hass.entities?.[id]?.translation_key || id);
     // "Finish in" counts from the start to the end: without the program's length, the delay alone would end it then.
     if (finishMode && !(base > 0)) return null;
     var length = finishMode ? base : 0;
     var max = s.attributes.max != null ? Number(s.attributes.max) * unit : 86400;
-    var wait = this._delayAt != null ? Math.round((this._delayAt - now) / 60000) * 60 : 0;
+    // In whole minutes, rounded up: it never starts before the time shown.
+    var wait = this._delayAt != null ? Math.ceil((this._delayAt - now) / 60000) * 60 : 0;
     var startAt = this._delayAt != null ? this._delayAt : now, endAt = startAt + length * 1000;
     var title = wait >= 60 ? this._t('starts_in').replace('{t}', this._until(new Date(startAt))) : '';
     if (finishMode) title = `${title ? `${title} · ` : ''}${this._t('ends_at')} ${this._clock(new Date(endAt))}`;
-    return { id, finishMode, wait, length, maxWait: Math.max(0, max - length), secs: wait + length, chosen: wait >= 60,
-      label: this._t('starts_at'), title, value: wait < 60 ? this._t('delay_now') : this._clock(new Date(startAt)) };
+    var chosen = this._delayAt != null;
+    return { id, finishMode, wait, length, maxWait: Math.max(0, max - length), secs: wait + length, chosen,
+      label: this._t('starts_at'), title, value: chosen ? this._clock(new Date(startAt)) : this._t('delay_now') };
   }
 
   _delayHtml() {

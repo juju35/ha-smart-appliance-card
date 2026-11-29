@@ -205,6 +205,42 @@ test("Home Connect Local: the delay before a start, kept by the card and sent wi
   assert.deepEqual(plain(plainStart.calls[0]), ["button", "press", { entity_id: "button.bosch_dishwasher_start_program" }]);
   // Running: no delay row.
   assert.doesNotMatch(render(finishIn(hcLocal("run"), 9600)).html, /stepper delay/);
+  // Remote start off: no row, as Start is disabled.
+  const remoteOff = finishIn(hcLocal("ready", "off"), 9600);
+  remoteOff.states["binary_sensor.bosch_dishwasher_remote_start"] = st("off");
+  remoteOff.entities["binary_sensor.bosch_dishwasher_remote_start"] = {
+    entity_id: "binary_sensor.bosch_dishwasher_remote_start", device_id: "a1", platform: "homeconnect_ws", translation_key: "binary_remote_start_allowed",
+  };
+  const ro = render(remoteOff).html;
+  assert.match(ro, /class="hint"/, "the remote start hint");
+  assert.doesNotMatch(ro, /stepper delay/, "no row with remote start off");
+  // A time less than a minute away is kept, rounded up to a whole minute: it doesn't start before it.
+  const soon = finishIn(hcLocal("ready", "off"), 9600);
+  const sc = render(soon).card;
+  sc._delayAt = Date.now() + 40000;
+  sc._sig = null;
+  sc._update();
+  assert.ok(sc.shadowRoot.innerHTML.includes(`>${clock(sc._delayAt)}<`), "still the time chosen");
+  await sc._start();
+  assert.equal(secsOf(plain(soon.calls[0])[2].finish_in), 60 + 9600, "one minute, then the program");
+  // Once it has passed, the choice goes: Start presses the button.
+  const past = finishIn(hcLocal("ready", "off"), 9600);
+  const pc = render(past).card;
+  pc._delayAt = Date.now() - 1000;
+  await pc._start();
+  assert.deepEqual(plain(past.calls[0]), ["button", "press", { entity_id: "button.bosch_dishwasher_start_program" }]);
+  assert.equal(pc._delayAt, null);
+  // Mini card: the delay chosen in the expanded view goes when it collapses, so the compact Start doesn't send it.
+  const mini = finishIn(hcLocal("ready", "off"), 9600);
+  const mc = render(mini, {}, SmartApplianceMiniCard).card;
+  mc._setZoom(true);
+  assert.match(mc.shadowRoot.innerHTML, /stepper delay/, "the row in the expanded view");
+  mc._stepDelay(1);
+  assert.notEqual(mc._delayAt, null);
+  mc._setZoom(false);
+  assert.equal(mc._delayAt, null, "dropped on collapse");
+  await mc._start();
+  assert.deepEqual(plain(mini.calls[0]), ["button", "press", { entity_id: "button.bosch_dishwasher_start_program" }]);
 
   // Start in at 0: "Now", nothing earlier; + then Start sends start_in.
   const dw = hcLocal("ready", "off");

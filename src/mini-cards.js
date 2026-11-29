@@ -51,6 +51,7 @@ export var hcMini = (Base) => class extends Base {
     document.removeEventListener('click', this._onUnzoomKey, true);
     // Back to the compact view once off the screen (another view, a conditional card hidden), as on the other cards.
     this._zoomed = false;
+    this._delayAt = null;
   }
 
   getGridOptions() { return this._zoomed ? { ...super.getGridOptions(), rows: 'auto' } : { columns: 6, min_columns: 6, rows: 'auto' }; }
@@ -66,6 +67,8 @@ export var hcMini = (Base) => class extends Base {
 
   _setZoom(on) {
     this._zoomed = on;
+    // The compact view doesn't show the delay chosen: its Start starts right away.
+    if (!on) this._delayAt = null;
     this._update();
     // Masonry and sections lay the card out again at its new height.
     this.dispatchEvent(new CustomEvent('iron-resize', { bubbles: true, composed: true }));
