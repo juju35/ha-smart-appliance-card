@@ -136,6 +136,9 @@ export async function animate(shot, { icons = {}, hass = {}, extra = "", fps = 2
         a.pause();
         a.currentTime = t;
       }
+      // Two frames for the compositor to draw the new time: shot straight away, a transform or opacity animation
+      // (the oven's smoke) was sometimes caught half updated, and its GIF changed from one run to the next.
+      return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
     }, (i * 1000) / fps);
     await page.screenshot({ path: join(dir, `f${String(i).padStart(3, "0")}.png`), clip });
   }
