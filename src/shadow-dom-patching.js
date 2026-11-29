@@ -613,14 +613,15 @@ export class HomeConnectBaseCard extends HTMLElement {
     // Set by its end instead (washers, dryers: "finish in", no "start in"): it ends that long after the sensor last
     // changed, and starts the program's duration (the time left while it waits) before.
     if (!startAt && state === 'delayedstart' && left != null && left > 0 && this._avail(ent.finish_in)) {
-      var fs = this._st(ent.finish_in), finIn = hcMinutes(fs);
-      var end = finIn != null ? this._finishEnd(ent.finish_in, fs, finIn) : null;
+      // "Finish in" counts down every minute while it waits: last_changed is never more than a minute old, even just
+      // after an HA restart or a reconnect.
+      var fs = this._st(ent.finish_in), finIn = hcMinutes(fs), since = Date.parse(fs.last_changed);
+      var end = finIn != null ? (Number.isFinite(since) ? since : Date.now()) + finIn * 60000 : null;
       if (end != null && end - left * 60000 > Date.now()) {
         finish = finish || new Date(end);
         startAt = new Date(finish.getTime() - left * 60000);
       }
     }
-    if (state !== 'delayedstart' && ent.finish_in) this._finishEnd(ent.finish_in, null);
     if (!finish && running && left != null && left > 0) finish = new Date((startAt ? startAt.getTime() : Date.now()) + left * 60000);
     var clockProgress = false;
     if (progress == null && running) {
@@ -1073,26 +1074,6 @@ export class HomeConnectBaseCard extends HTMLElement {
     var data = { device_id: this._r.deviceId };
     data[d.finishMode ? 'finish_in' : 'start_in'] = dur;
     return { domain: 'homeconnect_ws', service: 'start_program', data };
-  }
-
-  // When a delayed start set by its end (washers, dryers) ends: "finish in" after the sensor last changed. That time
-  // moves when HA restarts or the appliance reconnects, so the end found first is kept in this browser for as long as
-  // the value doesn't change, and forgotten once the appliance no longer waits (fs null).
-  _finishEnd(id, fs, finIn) {
-    var key = `smart-appliance-card:finish:${id}`, store = null;
-    try { store = globalThis.localStorage || null; } catch (_e) { store = null; }
-    if (!fs) {
-      try { store?.removeItem(key); } catch (_e) { /* storage unavailable */ }
-      return null;
-    }
-    var now = Date.now(), val = String(fs.state);
-    try {
-      var kept = JSON.parse(store?.getItem(key) || 'null');
-      if (kept && kept.v === val && kept.end > now) return kept.end;
-    } catch (_e) { /* storage unavailable or unreadable */ }
-    var since = Date.parse(fs.last_changed), end = (Number.isFinite(since) ? since : now) + finIn * 60000;
-    try { store?.setItem(key, JSON.stringify({ v: val, end })); } catch (_e) { /* storage unavailable */ }
-    return end;
   }
 
   // Chips of the `sensors` option: the state of each (with its unit), its name first when one is given.

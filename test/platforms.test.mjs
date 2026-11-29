@@ -136,32 +136,6 @@ test("Home Connect Local: a delayed start set by its end (finish in) shows when 
   assert.doesNotMatch(html, /1 hr 30 min left/);
 });
 
-test("Home Connect Local: a delayed start set by its end keeps its end when the sensor's last change moves (HA restart)", () => {
-  const kept = new Map();
-  globalThis.__cardStorage = {
-    getItem: (k) => (kept.has(k) ? kept.get(k) : null), setItem: (k, v) => kept.set(k, String(v)), removeItem: (k) => kept.delete(k) };
-  try {
-    const at = Date.now() - 600000;
-    const hass = hcLocal("delayedstart");
-    hass.states["sensor.bosch_dishwasher_finish_in"] = { ...st("7", { unit_of_measurement: "h", device_class: "duration" }), last_changed: new Date(at).toISOString() };
-    hass.entities["sensor.bosch_dishwasher_finish_in"] = {
-      entity_id: "sensor.bosch_dishwasher_finish_in", device_id: "a1", platform: "homeconnect_ws", translation_key: "sensor_finish_in",
-    };
-    const clock = (ms) => new Date(ms).toLocaleTimeString("en", { hour: "2-digit", minute: "2-digit" });
-    assert.ok(render(hass).html.includes(`data-tick="ends">Ends at ${clock(at + 420 * 60000)}<`));
-    // HA restarted 1 min ago: same value, a new last_changed. The end found first stands.
-    hass.states["sensor.bosch_dishwasher_finish_in"].last_changed = new Date(Date.now() - 60000).toISOString();
-    assert.ok(render(hass).html.includes(`data-tick="ends">Ends at ${clock(at + 420 * 60000)}<`), "the end doesn't move");
-    // No longer waiting: forgotten.
-    render(hcLocal("run"));
-    hass.states["sensor.bosch_dishwasher_operation_state"].state = "ready";
-    render(hass);
-    assert.equal(kept.size, 0);
-  } finally {
-    delete globalThis.__cardStorage;
-  }
-});
-
 test("Home Connect Local: a delayed start shows when it starts and ends after its whole duration", () => {
   const hass = hcLocal("delayedstart");
   // Starts in 1.85 h (1 h 51 min); the program lasts 1.5 h: it ends 3 h 21 min from now, not 1 h 30 min
