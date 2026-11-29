@@ -995,50 +995,51 @@ export class HomeConnectBaseCard extends HTMLElement {
   }
 
   // The delay before a start. The appliance refuses it as a change of the selected program (ProcessStateNotCompliant),
-  // so the card keeps the time chosen (`_delayAt`) and sends it with the start. The number gives the mode — when the
-  // program ends ("finish in") or starts ("start in") — and the earliest value: for "finish in", the program's length.
+  // so the card keeps the start time chosen (`_delayAt`, exact) and sends the delay with the start. The number gives the
+  // mode — "finish in" (washers, dryers: its value is then the program's length) or "start in" (dishwashers) — and the
+  // longest delay. The row always shows when it starts; for "finish in", when it ends is in its title.
   _delayInfo() {
     var r = this._r, id = r?.ent?.delay, s = this._st(id);
     if (!s || !this._avail(id) || r.platform !== 'homeconnect_ws') return null;
     var unit = { s: 1, min: 60, h: 3600 }[s.attributes.unit_of_measurement] || 1;
     var base = Number(s.state) * unit;
     if (!Number.isFinite(base)) return null;
-    // A choice made for another program is dropped.
+    // A choice made for another program, or a time already past, is dropped.
     var prog = this._val(r.ent.selected_program);
     if (this._delayProg !== prog) { this._delayProg = prog; this._delayAt = null; }
+    var now = Date.now();
+    if (this._delayAt != null && this._delayAt - now < 60000) this._delayAt = null;
     var finishMode = /finish/.test(this._hass.entities?.[id]?.translation_key || id);
-    var now = Date.now(), floor = finishMode ? base : 0;
+    var length = finishMode ? base : 0;
     var max = s.attributes.max != null ? Number(s.attributes.max) * unit : 86400;
-    // The time chosen is kept as is (18:00), the delay sent in whole minutes; never before the earliest.
-    var at = new Date(this._delayAt != null ? Math.max(this._delayAt, now + floor * 1000) : now + base * 1000);
-    var secs = this._delayAt != null ? Math.max(floor, Math.round((at - now) / 60000) * 60) : base;
-    return { id, finishMode, secs, floor, max, chosen: this._delayAt != null && secs > floor,
-      label: this._t(finishMode ? 'ends_at' : 'starts_at'),
-      title: secs >= 60 ? this._t('starts_in').replace('{t}', this._until(at)) : '',
-      value: !finishMode && secs < 60 ? this._t('delay_now') : this._clock(at) };
+    var wait = this._delayAt != null ? Math.round((this._delayAt - now) / 60000) * 60 : 0;
+    var startAt = this._delayAt != null ? this._delayAt : now, endAt = startAt + length * 1000;
+    var title = wait >= 60 ? this._t('starts_in').replace('{t}', this._until(new Date(startAt))) : '';
+    if (finishMode) title = `${title ? `${title} · ` : ''}${this._t('ends_at')} ${this._clock(new Date(endAt))}`;
+    return { id, finishMode, wait, length, maxWait: Math.max(0, max - length), secs: wait + length, chosen: wait >= 60,
+      label: this._t('starts_at'), title, value: wait < 60 ? this._t('delay_now') : this._clock(new Date(startAt)) };
   }
 
   _delayHtml() {
     var d = this._delayInfo();
     if (!d) return '';
     var btn = (dir, icon, key) => {
-      var off = this._starting || (dir < 0 ? d.secs <= d.floor : d.secs >= d.max);
+      var off = this._starting || (dir < 0 ? !d.chosen : d.wait >= d.maxWait);
       return `<button class="sb" data-step="${hcEsc(d.id)}" data-delay="1" data-dir="${dir}" title="${hcEsc(this._t(key))}" aria-label="${hcEsc(this._t(key))}"${off ? ' disabled' : ''}><ha-icon icon="${icon}"></ha-icon></button>`;
     };
     return `<div class="stepper delay"><ha-icon class="di" icon="mdi:timer-play-outline"></ha-icon><span class="sl">${hcEsc(d.label)}</span>` +
       `${btn(-1, 'mdi:minus', 'delay_earlier')}<span class="sv" data-tick="delay" title="${hcEsc(d.title)}">${hcEsc(d.value)}</span>${btn(1, 'mdi:plus', 'delay_later')}</div>`;
   }
 
-  // One press moves the time it ends (or starts) to the previous or next half hour, never before the program's length
-  // ("finish in") or now ("start in"). Nothing is sent until Start.
+  // One press moves the start to the previous or next half hour, from the exact time chosen; before now is "Now".
+  // Nothing is sent until Start.
   _stepDelay(dir) {
     var d = this._delayInfo();
     if (!d || !dir) return;
-    var now = Date.now(), half = 1800000, t = now + d.secs * 1000;
-    var next = dir > 0 ? Math.floor(t / half) * half + half : Math.ceil(t / half) * half - half;
-    next = Math.min(next, now + d.max * 1000);
-    if (!d.finishMode && dir < 0 && next - now < half) next = now;
-    this._delayAt = next - now > d.floor * 1000 + 30000 ? next : null;
+    var now = Date.now(), half = 1800000, start = this._delayAt != null ? this._delayAt : now;
+    var next = dir > 0 ? Math.floor(start / half) * half + half : Math.ceil(start / half) * half - half;
+    next = Math.min(next, now + d.maxWait * 1000);
+    this._delayAt = next - now >= 60000 ? next : null;
     this._sig = null;
     this._update();
   }

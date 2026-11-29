@@ -151,24 +151,30 @@ test("Home Connect Local: the delay before a start, kept by the card and sent wi
     };
     return hass;
   };
-  // Finish in: 9600 s, the program's 2 h 40 min. Ends at now + 9600 s, and nothing earlier than that.
+  // Finish in: 9600 s, the program's 2 h 40 min. Starts now, ends in 2 h 40 (in the title); nothing earlier.
   const hass = finishIn(hcLocal("ready", "off"), 9600);
   const { card, html } = render(hass);
   assert.match(html, /class="stepper delay"/);
-  assert.match(html, /class="sl">Ends at</);
-  assert.ok(html.includes(`class="sv" data-tick="delay" title="in 2 hr 40 min">${clock(Date.now() + 9600000)}<`), "the end time, how long until then in its title");
-  assert.match(html, /data-dir="-1" title="Earlier" aria-label="Earlier" disabled/, "not before the program's length");
-  // + moves the end to the next half hour, in the card only: the appliance refuses it as an option change.
+  assert.match(html, /class="sl">Starts at</);
+  assert.ok(html.includes(`class="sv" data-tick="delay" title="Ends at ${clock(Date.now() + 9600000)}">Now<`), "starts now, the end in its title");
+  assert.match(html, /data-dir="-1" title="Earlier" aria-label="Earlier" disabled/, "not before now");
+  // + + moves the start to the second half hour, in the card only: the appliance refuses it as an option change.
   card._stepDelay(1);
-  const now = Date.now(), next = Math.floor((now + 9600000) / half) * half + half;
+  card._stepDelay(1);
+  const now = Date.now(), next = Math.floor(now / half) * half + 2 * half;
   assert.equal(hass.calls.length, 0, "nothing sent before Start");
-  assert.ok(card.shadowRoot.innerHTML.includes(`>${clock(next)}<`), "the new end time");
-  assert.doesNotMatch(card.shadowRoot.innerHTML, /data-dir="-1"[^>]*disabled/, "now it can come back");
-  // Start sends it with the start: Home Connect Local's start_program service, in whole minutes.
+  assert.ok(card.shadowRoot.innerHTML.includes(`>${clock(next)}<`), "the new start time");
+  assert.ok(card.shadowRoot.innerHTML.includes(`Ends at ${clock(next + 9600000)}`), "and its end");
+  // - comes back one half hour at each press, then to Now.
+  card._stepDelay(-1);
+  assert.equal(card._delayAt, next - half);
+  card._stepDelay(1);
+  assert.equal(card._delayAt, next);
+  // Start sends it with the start: Home Connect Local's start_program service, delay + length in whole minutes.
   await card._start();
   const [domain, service, data] = plain(hass.calls[0]);
   assert.deepEqual([domain, service, data.device_id], ["homeconnect_ws", "start_program", "a1"]);
-  assert.ok(Math.abs(secsOf(data.finish_in) - Math.round((next - now) / 60000) * 60) <= 60);
+  assert.ok(Math.abs(secsOf(data.finish_in) - (Math.round((next - now) / 60000) * 60 + 9600)) <= 60);
   assert.equal(secsOf(data.finish_in) % 60, 0);
   // Nothing chosen: Start presses the start button as before.
   const plainStart = finishIn(hcLocal("ready", "off"), 9600);
