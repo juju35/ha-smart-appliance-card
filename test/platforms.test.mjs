@@ -120,6 +120,22 @@ test("Home Connect Local: type from the model, door binary sensor, time left in 
   assert.deepEqual(plain(hass.calls[0]), ["button", "press", { entity_id: "button.bosch_dishwasher_abort_program" }]);
 });
 
+test("Home Connect Local: a delayed start set by its end (finish in) shows when it starts and ends", () => {
+  const hass = hcLocal("delayedstart");
+  // Set 10 min ago to end in 7 h; the program lasts 1.5 h: it ends in 6 h 50 and starts in 5 h 20 min.
+  const at = Date.now() - 600000;
+  hass.states["sensor.bosch_dishwasher_finish_in"] = { ...st("7", { unit_of_measurement: "h", device_class: "duration" }), last_changed: new Date(at).toISOString() };
+  hass.entities["sensor.bosch_dishwasher_finish_in"] = {
+    entity_id: "sensor.bosch_dishwasher_finish_in", device_id: "a1", platform: "homeconnect_ws", translation_key: "sensor_finish_in",
+  };
+  const clock = (ms) => new Date(ms).toLocaleTimeString("en", { hour: "2-digit", minute: "2-digit" });
+  const { html } = render(hass);
+  assert.ok(html.includes(`data-tick="start">Starts at ${clock(at + 330 * 60000)} · in 5 hr 20 min<`), "starts the duration before the end");
+  assert.ok(html.includes(`data-tick="ends">Ends at ${clock(at + 420 * 60000)}<`), "ends when the appliance says");
+  assert.doesNotMatch(html, /class="pct"/, "no progress bar before it starts");
+  assert.doesNotMatch(html, /1 hr 30 min left/);
+});
+
 test("Home Connect Local: a delayed start shows when it starts and ends after its whole duration", () => {
   const hass = hcLocal("delayedstart");
   // Starts in 1.85 h (1 h 51 min); the program lasts 1.5 h: it ends 3 h 21 min from now, not 1 h 30 min

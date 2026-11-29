@@ -608,6 +608,16 @@ export class HomeConnectBaseCard extends HTMLElement {
     // whole duration, so it ends that much after the start.
     var startIn = state === 'delayedstart' ? mins(ent.start_in) : null;
     var startAt = startIn != null && startIn > 0 ? new Date(Date.now() + startIn * 60000) : null;
+    // Set by its end instead (washers, dryers: "finish in", no "start in"): it ends that long after the sensor last
+    // changed, and starts the program's duration (the time left while it waits) before.
+    if (!startAt && state === 'delayedstart' && left != null && left > 0 && this._avail(ent.finish_in)) {
+      var fs = this._st(ent.finish_in), finIn = hcMinutes(fs), since = Date.parse(fs.last_changed);
+      var end = finIn != null ? (Number.isFinite(since) ? since : Date.now()) + finIn * 60000 : null;
+      if (end != null && end - left * 60000 > Date.now()) {
+        finish = finish || new Date(end);
+        startAt = new Date(finish.getTime() - left * 60000);
+      }
+    }
     if (!finish && running && left != null && left > 0) finish = new Date((startAt ? startAt.getTime() : Date.now()) + left * 60000);
     var clockProgress = false;
     if (progress == null && running) {
