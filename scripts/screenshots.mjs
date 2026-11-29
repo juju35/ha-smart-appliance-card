@@ -202,6 +202,9 @@ const icons = {
   "timer-outline": "M12,20A7,7 0 0,1 5,13A7,7 0 0,1 12,6A7,7 0 0,1 19,13A7,7 0 0,1 12,20M19.03,7.39L20.45,5.97C20,5.46 19.55,5 19.04,4.56L17.62,6C16.07,4.74 14.12,4 12,4A9,9 0 0,0 3,13A9,9 0 0,0 12,22C17,22 21,17.97 21,13C21,10.88 20.26,8.93 19.03,7.39M11,14H13V8H11M15,1H9V3H15V1Z",
   "lock": "M12,17A2,2 0 0,0 14,15C14,13.89 13.1,13 12,13A2,2 0 0,0 10,15A2,2 0 0,0 12,17M18,8A2,2 0 0,1 20,10V20A2,2 0 0,1 18,22H6A2,2 0 0,1 4,20V10C4,8.89 4.9,8 6,8H7V6A5,5 0 0,1 12,1A5,5 0 0,1 17,6V8H18M12,3A3,3 0 0,0 9,6V8H15V6A3,3 0 0,0 12,3Z",
   "flash": "M7,2V13H10V22L17,10H13L17,2H7Z",
+  "timer-play-outline": "M15 3H9V1H15V3M11 14H13V8H11V14M19 13C19.7 13 20.36 13.13 21 13.35C21 13.23 21 13.12 21 13C21 10.88 20.26 8.93 19.03 7.39L20.45 5.97C20 5.46 19.55 5 19.04 4.56L17.62 6C16.07 4.74 14.12 4 12 4C7.03 4 3 8.03 3 13S7.03 22 12 22C12.59 22 13.16 21.94 13.71 21.83C13.4 21.25 13.18 20.6 13.08 19.91C12.72 19.96 12.37 20 12 20C8.13 20 5 16.87 5 13S8.13 6 12 6 19 9.13 19 13M17 16V22L22 19L17 16Z",
+  "minus": "M19,13H5V11H19V13Z",
+  "plus": "M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z",
   "tray-full": "M18 5H6V7H18M6 9H18V11H6M2 12H4V17H20V12H22V17A2 2 0 0 1 20 19H4A2 2 0 0 1 2 17M18 13H6V15H18Z"
 };
 
@@ -209,7 +212,7 @@ const icons = {
 const entities = {};
 const states = {};
 const PLATFORMS = { dryer: "miele", wd: "lg_thinq", mw: "lg_thinq", hob: "lg_thinq", fz: "miele", wine: "miele", styler: "lg_thinq",
-  stwm: "smartthings", wpdry: "whirlpool", kaov: "whirlpool", hcl: "homeconnect_ws" };
+  stwm: "smartthings", wpdry: "whirlpool", kaov: "whirlpool", hcl: "homeconnect_ws", hclwm: "homeconnect_ws" };
 const add = (device, id, key, state, attributes = {}) => {
   entities[id] = { entity_id: id, device_id: device, translation_key: key, platform: PLATFORMS[device] || "home_connect" };
   states[id] = { entity_id: id, state, attributes: { friendly_name: id, ...attributes } };
@@ -391,6 +394,30 @@ add("hcl", "select.bosch_dishwasher_program", "select_program", "dishcare_dishwa
 add("hcl", "sensor.bosch_dishwasher_active_program", "sensor_active_program", "dishcare_dishwasher_program_eco50");
 add("hcl", "button.bosch_dishwasher_abort_program", "button_abort_program", "unknown");
 add("hcl", "switch.bosch_dishwasher_power_state", "switch_power_state", "on");
+// Its start button and "start in" delay, only in the "ready" capture below (hclReady): the delayed start has neither.
+add("hcl", "button.bosch_dishwasher_start_program", "button_start_program", "unknown");
+add("hcl", "number.bosch_dishwasher_start_in", "number_start_in", "0",
+  { min: 0, max: 86400, step: 60, unit_of_measurement: "s", device_class: "duration" });
+const hclReady = structuredClone(states);
+delete states["button.bosch_dishwasher_start_program"];
+delete states["number.bosch_dishwasher_start_in"];
+hclReady["sensor.bosch_dishwasher_operation_state"].state = "ready";
+for (const id of ["sensor.bosch_dishwasher_start_in", "sensor.bosch_dishwasher_active_program"]) hclReady[id].state = "unknown";
+// Home Connect Local washer waiting on a delayed start set by its end: "finish in" 7 h, set 10 minutes ago, and its
+// time left the program's 2 h 40 min: it starts at 12:53 and ends at 15:34.
+add("hclwm", "sensor.siemens_washer_operation_state", "sensor_operation_state", "delayedstart",
+  { options: ["inactive", "ready", "delayedstart", "run", "pause", "finished", "error"] });
+add("hclwm", "binary_sensor.siemens_washer_door", "binary_sensor_door_state", "off", { device_class: "door" });
+add("hclwm", "sensor.siemens_washer_program_progress", "sensor_program_progress", "1", { unit_of_measurement: "%" });
+add("hclwm", "sensor.siemens_washer_remaining_program_time", "sensor_remaining_program_time", "2.67",
+  { unit_of_measurement: "h", device_class: "duration" });
+add("hclwm", "sensor.siemens_washer_finish_in", "sensor_finish_in", "7", { unit_of_measurement: "h", device_class: "duration" });
+states["sensor.siemens_washer_finish_in"].last_changed = new Date(NOW - 600000).toISOString();
+add("hclwm", "select.siemens_washer_program", "select_program", "laundry_care_washer_program_cotton",
+  { options: ["laundry_care_washer_program_cotton", "laundry_care_washer_program_eco4060"] });
+add("hclwm", "sensor.siemens_washer_active_program", "sensor_active_program", "laundry_care_washer_program_cotton");
+add("hclwm", "button.siemens_washer_abort_program", "button_abort_program", "unknown");
+add("hclwm", "switch.siemens_washer_power_state", "switch_power_state", "on");
 
 const devices = {
   dw: { id: "dw", name: "Dishwasher", manufacturer: "BOSCH" },
@@ -410,6 +437,7 @@ const devices = {
   wpdry: { id: "wpdry", name: "Dryer", manufacturer: "Whirlpool" },
   kaov: { id: "kaov", name: "Wall oven", manufacturer: "Whirlpool" },
   hcl: { id: "hcl", name: "Dishwasher", manufacturer: "Bosch", model: "Dishwasher" },
+  hclwm: { id: "hclwm", name: "Washer", manufacturer: "Siemens", model: "Washer" },
 };
 // The new appliances: one capture per theme and one GIF of their animation.
 const NEW = [["dryer", "dryer"], ["washer-dryer", "wd"], ["oven", "oven"], ["microwave", "mw"], ["hob", "hob"], ["coffee-machine", "cm"],
@@ -514,6 +542,21 @@ await render(
     ...[["dishwasher-delayed-start", "smart-appliance-card", 460], ["dishwasher-delayed-start-mini", "smart-appliance-mini-card", 380]].flatMap(
       ([file, type, width]) => ["light", "dark"].map((theme) => ({ file: theme === "light" ? file : `${file}-dark`, type, device: "hcl", theme, width, config: {} })),
     ),
+    // The delay chosen before a start (Home Connect Local): + pressed twice, it starts at 09:30.
+    ...["light", "dark"].map((theme) => ({
+      file: theme === "light" ? "dishwasher-delay" : "dishwasher-delay-dark", type: "smart-appliance-card", device: "hcl", theme, width: 460, config: {},
+      hass: { states: hclReady, services: { homeconnect_ws: { start_program: {} } } },
+      after: async (page) => {
+        const plus = page.locator("smart-appliance-card .stepper.delay [data-dir='1']");
+        await plus.click();
+        await plus.click();
+        await page.mouse.move(0, 0);
+      },
+    })),
+    // A washer's delayed start set by its end: when it starts and when it ends, from "finish in".
+    ...["light", "dark"].map((theme) => ({
+      file: theme === "light" ? "washer-delayed-finish" : "washer-delayed-finish-dark", type: "smart-appliance-card", device: "hclwm", theme, width: 460, config: {},
+    })),
     ...NEW.flatMap(([file, device, config = {}]) => ["light", "dark"].map((theme) => ({
       file: theme === "light" ? file : `${file}-dark`, type: "smart-appliance-card", device, theme, width: 460, config,
     }))),

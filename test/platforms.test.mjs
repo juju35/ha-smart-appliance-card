@@ -136,6 +136,32 @@ test("Home Connect Local: a delayed start set by its end (finish in) shows when 
   assert.doesNotMatch(html, /1 hr 30 min left/);
 });
 
+test("Home Connect Local: a delayed start set by its end keeps its end when the sensor's last change moves (HA restart)", () => {
+  const kept = new Map();
+  globalThis.__cardStorage = {
+    getItem: (k) => (kept.has(k) ? kept.get(k) : null), setItem: (k, v) => kept.set(k, String(v)), removeItem: (k) => kept.delete(k) };
+  try {
+    const at = Date.now() - 600000;
+    const hass = hcLocal("delayedstart");
+    hass.states["sensor.bosch_dishwasher_finish_in"] = { ...st("7", { unit_of_measurement: "h", device_class: "duration" }), last_changed: new Date(at).toISOString() };
+    hass.entities["sensor.bosch_dishwasher_finish_in"] = {
+      entity_id: "sensor.bosch_dishwasher_finish_in", device_id: "a1", platform: "homeconnect_ws", translation_key: "sensor_finish_in",
+    };
+    const clock = (ms) => new Date(ms).toLocaleTimeString("en", { hour: "2-digit", minute: "2-digit" });
+    assert.ok(render(hass).html.includes(`data-tick="ends">Ends at ${clock(at + 420 * 60000)}<`));
+    // HA restarted 1 min ago: same value, a new last_changed. The end found first stands.
+    hass.states["sensor.bosch_dishwasher_finish_in"].last_changed = new Date(Date.now() - 60000).toISOString();
+    assert.ok(render(hass).html.includes(`data-tick="ends">Ends at ${clock(at + 420 * 60000)}<`), "the end doesn't move");
+    // No longer waiting: forgotten.
+    render(hcLocal("run"));
+    hass.states["sensor.bosch_dishwasher_operation_state"].state = "ready";
+    render(hass);
+    assert.equal(kept.size, 0);
+  } finally {
+    delete globalThis.__cardStorage;
+  }
+});
+
 test("Home Connect Local: a delayed start shows when it starts and ends after its whole duration", () => {
   const hass = hcLocal("delayedstart");
   // Starts in 1.85 h (1 h 51 min); the program lasts 1.5 h: it ends 3 h 21 min from now, not 1 h 30 min
@@ -183,7 +209,8 @@ test("Home Connect Local: the delay before a start, kept by the card and sent wi
   // + + moves the start to the second half hour, in the card only: the appliance refuses it as an option change.
   card._stepDelay(1);
   card._stepDelay(1);
-  const now = Date.now(), next = Math.floor(now / half) * half + 2 * half;
+  // Less than a minute before a half hour, the first + skips it.
+  const now = Date.now(), first = Math.floor(now / half) * half + half, next = (first - now < 60000 ? first + half : first) + half;
   assert.equal(hass.calls.length, 0, "nothing sent before Start");
   assert.ok(card.shadowRoot.innerHTML.includes(`>${clock(next)}<`), "the new start time");
   assert.ok(card.shadowRoot.innerHTML.includes(`Ends at ${clock(next + 9600000)}`), "and its end");
@@ -205,6 +232,26 @@ test("Home Connect Local: the delay before a start, kept by the card and sent wi
   assert.deepEqual(plain(plainStart.calls[0]), ["button", "press", { entity_id: "button.bosch_dishwasher_start_program" }]);
   // Running: no delay row.
   assert.doesNotMatch(render(finishIn(hcLocal("run"), 9600)).html, /stepper delay/);
+  // Remote start off: Start is disabled, so no delay row either.
+  const remoteOff = finishIn(hcLocal("ready", "off"), 9600);
+  remoteOff.states["binary_sensor.bosch_dishwasher_remote_start"] = st("off");
+  remoteOff.entities["binary_sensor.bosch_dishwasher_remote_start"] = {
+    entity_id: "binary_sensor.bosch_dishwasher_remote_start", device_id: "a1", platform: "homeconnect_ws", translation_key: "binary_remote_start_allowed",
+  };
+  assert.doesNotMatch(render(remoteOff).html, /stepper delay/, "no row while remote start is off");
+  // A time less than a minute away is still the time chosen: Start sends a one-minute delay, not a start right away.
+  const soon = finishIn(hcLocal("ready", "off"), 9600);
+  const s = render(soon);
+  s.card._delayAt = Date.now() + 30000;
+  await s.card._start();
+  assert.equal(secsOf(plain(soon.calls[0])[2].finish_in), 60 + 9600);
+  // The mini card drops the time chosen when it folds back: its compact Start doesn't show it.
+  const mini = render(finishIn(hcLocal("ready", "off"), 9600), {}, SmartApplianceMiniCard).card;
+  mini._setZoom(true);
+  mini._stepDelay(1);
+  assert.ok(mini._delayAt != null);
+  mini._setZoom(false);
+  assert.equal(mini._delayAt, null);
 
   // Start in at 0: "Now", nothing earlier; + then Start sends start_in.
   const dw = hcLocal("ready", "off");
@@ -218,7 +265,7 @@ test("Home Connect Local: the delay before a start, kept by the card and sent wi
   assert.match(d.html, /class="sv" data-tick="delay" title="">Now</);
   assert.match(d.html, /data-dir="-1" title="Earlier" aria-label="Earlier" disabled/);
   d.card._stepDelay(1);
-  const n2 = Date.now(), at = Math.floor(n2 / half) * half + half;
+  const n2 = Date.now(), at0 = Math.floor(n2 / half) * half + half, at = at0 - n2 < 60000 ? at0 + half : at0;
   await d.card._start();
   const c2 = plain(dw.calls[0]);
   assert.deepEqual(c2.slice(0, 2), ["homeconnect_ws", "start_program"]);

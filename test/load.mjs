@@ -47,7 +47,6 @@ export function loadCard(file, names) {
       removeEventListener() {},
     },
     navigator: { language: "en" },
-    localStorage: { getItem: () => null, setItem() {} },
     setInterval: () => 0,
     clearInterval() {},
     // The current global timers, so node:test mock timers apply to the card too.
@@ -57,6 +56,9 @@ export function loadCard(file, names) {
   sandbox.window = sandbox;
   // The current global Date, so node:test mock timers apply to the card too.
   Object.defineProperty(sandbox, "Date", { get: () => globalThis.Date });
+  // A storage that keeps nothing, unless a test sets globalThis.__cardStorage.
+  const noStorage = { getItem: () => null, setItem() {}, removeItem() {} };
+  Object.defineProperty(sandbox, "localStorage", { get: () => globalThis.__cardStorage ?? noStorage });
   vm.createContext(sandbox);
   // A file URL as the name lets `node --test --experimental-test-coverage` report the card's own coverage.
   vm.runInContext(`${src}\n;globalThis.__exports = { ${names.join(", ")} };`, sandbox, { filename: new URL(`../src/${file}`, import.meta.url).href });
