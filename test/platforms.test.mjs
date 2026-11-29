@@ -120,6 +120,22 @@ test("Home Connect Local: type from the model, door binary sensor, time left in 
   assert.deepEqual(plain(hass.calls[0]), ["button", "press", { entity_id: "button.bosch_dishwasher_abort_program" }]);
 });
 
+test("Home Connect Local: a delayed start set by its end (finish in) shows when it starts and ends", () => {
+  const hass = hcLocal("delayedstart");
+  // Set 10 min ago to end in 7 h; the program lasts 1.5 h: it ends in 6 h 50 and starts in 5 h 20 min.
+  const at = Date.now() - 600000;
+  hass.states["sensor.bosch_dishwasher_finish_in"] = { ...st("7", { unit_of_measurement: "h", device_class: "duration" }), last_changed: new Date(at).toISOString() };
+  hass.entities["sensor.bosch_dishwasher_finish_in"] = {
+    entity_id: "sensor.bosch_dishwasher_finish_in", device_id: "a1", platform: "homeconnect_ws", translation_key: "sensor_finish_in",
+  };
+  const clock = (ms) => new Date(ms).toLocaleTimeString("en", { hour: "2-digit", minute: "2-digit" });
+  const { html } = render(hass);
+  assert.ok(html.includes(`data-tick="start">Starts at ${clock(at + 330 * 60000)} · in 5 hr 20 min<`), "starts the duration before the end");
+  assert.ok(html.includes(`data-tick="ends">Ends at ${clock(at + 420 * 60000)}<`), "ends when the appliance says");
+  assert.doesNotMatch(html, /class="pct"/, "no progress bar before it starts");
+  assert.doesNotMatch(html, /1 hr 30 min left/);
+});
+
 test("Home Connect Local: a delayed start shows when it starts and ends after its whole duration", () => {
   const hass = hcLocal("delayedstart");
   // Starts in 1.85 h (1 h 51 min); the program lasts 1.5 h: it ends 3 h 21 min from now, not 1 h 30 min
@@ -138,6 +154,96 @@ test("Home Connect Local: a delayed start shows when it starts and ends after it
   assert.match(mini, /data-tick="start">Starts at [^<]* · in 1 hr 51 min</);
   assert.ok(mini.includes(`data-tick="ends">Ends at ${clock(111 + 90)}<`), "mini: ends after the start plus the duration");
   assert.doesNotMatch(mini, /class="mbar"/, "mini: no progress bar before it starts");
+});
+
+test("Home Connect Local: the delay before a start, kept by the card and sent with Start (finish in / start in)", async () => {
+  const half = 1800000;
+  const clock = (ms) => new Date(ms).toLocaleTimeString("en", { hour: "2-digit", minute: "2-digit" });
+  const secsOf = (d) => (d.hours || 0) * 3600 + (d.minutes || 0) * 60 + (d.seconds || 0);
+  const finishIn = (hass, value) => {
+    hass.states["number.bosch_dishwasher_finish_in"] = st(String(value), { min: 0, max: 86400, step: 60, unit_of_measurement: "s", device_class: "duration" });
+    hass.entities["number.bosch_dishwasher_finish_in"] = {
+      entity_id: "number.bosch_dishwasher_finish_in", device_id: "a1", platform: "homeconnect_ws", translation_key: "number_finish_in",
+    };
+    hass.services = { homeconnect_ws: { start_program: {} } };
+    return hass;
+  };
+  // No start_program service (older Home Connect Local), or no program length to count the end from: no row.
+  const noService = finishIn(hcLocal("ready", "off"), 9600);
+  delete noService.services;
+  assert.doesNotMatch(render(noService).html, /stepper delay/, "no row without start_program");
+  assert.doesNotMatch(render(finishIn(hcLocal("ready", "off"), 0)).html, /stepper delay/, "no row without the program's length");
+  // Finish in: 9600 s, the program's 2 h 40 min. Starts now, ends in 2 h 40 (in the title); nothing earlier.
+  const hass = finishIn(hcLocal("ready", "off"), 9600);
+  const { card, html } = render(hass);
+  assert.match(html, /class="stepper delay"/);
+  assert.match(html, /class="sl">Starts at</);
+  assert.ok(html.includes(`class="sv" data-tick="delay" title="Ends at ${clock(Date.now() + 9600000)}">Now<`), "starts now, the end in its title");
+  assert.match(html, /data-dir="-1" title="Earlier" aria-label="Earlier" disabled/, "not before now");
+  // + + moves the start to the second half hour, in the card only: the appliance refuses it as an option change.
+  card._stepDelay(1);
+  card._stepDelay(1);
+  // Less than a minute before a half hour, the first + skips it.
+  const now = Date.now(), first = Math.floor(now / half) * half + half, next = (first - now < 60000 ? first + half : first) + half;
+  assert.equal(hass.calls.length, 0, "nothing sent before Start");
+  assert.ok(card.shadowRoot.innerHTML.includes(`>${clock(next)}<`), "the new start time");
+  assert.ok(card.shadowRoot.innerHTML.includes(`Ends at ${clock(next + 9600000)}`), "and its end");
+  // - comes back one half hour at each press, then to Now.
+  card._stepDelay(-1);
+  assert.equal(card._delayAt, next - half);
+  card._stepDelay(1);
+  assert.equal(card._delayAt, next);
+  // Start sends it with the start: Home Connect Local's start_program service, delay + length in whole minutes.
+  await card._start();
+  const [domain, service, data] = plain(hass.calls[0]);
+  assert.deepEqual([domain, service, data.device_id], ["homeconnect_ws", "start_program", "a1"]);
+  assert.ok(Math.abs(secsOf(data.finish_in) - (Math.round((next - now) / 60000) * 60 + 9600)) <= 60);
+  assert.equal(secsOf(data.finish_in) % 60, 0);
+  // Nothing chosen: Start presses the start button as before.
+  const plainStart = finishIn(hcLocal("ready", "off"), 9600);
+  const p = render(plainStart);
+  await p.card._start();
+  assert.deepEqual(plain(plainStart.calls[0]), ["button", "press", { entity_id: "button.bosch_dishwasher_start_program" }]);
+  // Running: no delay row.
+  assert.doesNotMatch(render(finishIn(hcLocal("run"), 9600)).html, /stepper delay/);
+  // Remote start off: Start is disabled, so no delay row either.
+  const remoteOff = finishIn(hcLocal("ready", "off"), 9600);
+  remoteOff.states["binary_sensor.bosch_dishwasher_remote_start"] = st("off");
+  remoteOff.entities["binary_sensor.bosch_dishwasher_remote_start"] = {
+    entity_id: "binary_sensor.bosch_dishwasher_remote_start", device_id: "a1", platform: "homeconnect_ws", translation_key: "binary_remote_start_allowed",
+  };
+  assert.doesNotMatch(render(remoteOff).html, /stepper delay/, "no row while remote start is off");
+  // A time less than a minute away is still the time chosen: Start sends a one-minute delay, not a start right away.
+  const soon = finishIn(hcLocal("ready", "off"), 9600);
+  const s = render(soon);
+  s.card._delayAt = Date.now() + 30000;
+  await s.card._start();
+  assert.equal(secsOf(plain(soon.calls[0])[2].finish_in), 60 + 9600);
+  // The mini card drops the time chosen when it folds back: its compact Start doesn't show it.
+  const mini = render(finishIn(hcLocal("ready", "off"), 9600), {}, SmartApplianceMiniCard).card;
+  mini._setZoom(true);
+  mini._stepDelay(1);
+  assert.ok(mini._delayAt != null);
+  mini._setZoom(false);
+  assert.equal(mini._delayAt, null);
+
+  // Start in at 0: "Now", nothing earlier; + then Start sends start_in.
+  const dw = hcLocal("ready", "off");
+  dw.services = { homeconnect_ws: { start_program: {} } };
+  dw.states["number.bosch_dishwasher_start_in"] = st("0", { min: 0, max: 86400, step: 60, unit_of_measurement: "s", device_class: "duration" });
+  dw.entities["number.bosch_dishwasher_start_in"] = {
+    entity_id: "number.bosch_dishwasher_start_in", device_id: "a1", platform: "homeconnect_ws", translation_key: "number_start_in",
+  };
+  const d = render(dw);
+  assert.match(d.html, /class="sl">Starts at</);
+  assert.match(d.html, /class="sv" data-tick="delay" title="">Now</);
+  assert.match(d.html, /data-dir="-1" title="Earlier" aria-label="Earlier" disabled/);
+  d.card._stepDelay(1);
+  const n2 = Date.now(), at0 = Math.floor(n2 / half) * half + half, at = at0 - n2 < 60000 ? at0 + half : at0;
+  await d.card._start();
+  const c2 = plain(dw.calls[0]);
+  assert.deepEqual(c2.slice(0, 2), ["homeconnect_ws", "start_program"]);
+  assert.ok(Math.abs(secsOf(c2[2].start_in) - Math.round((at - n2) / 60000) * 60) <= 60);
 });
 
 test("Home Connect Local: ready shows the program picker and options, Start presses its button", async () => {

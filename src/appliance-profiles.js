@@ -163,6 +163,11 @@ export var HC_PLATFORM_ROLES = {
     progress: { domain: 'sensor', keys: ['sensor_program_progress'] },
     remaining: { domain: 'sensor', keys: ['sensor_remaining_program_time'] },
     start_in: { domain: 'sensor', keys: ['sensor_start_in'] },
+    // A delayed start set by its end (washers, dryers): how long until the program ends.
+    finish_in: { domain: 'sensor', keys: ['sensor_finish_in'] },
+    // The delay to set before starting: "finish in" (washers, dryers) or "start in" (dishwashers), a program option the
+    // integration sends with the start.
+    delay: { domain: 'number', keys: ['number_finish_in', 'number_start_in'] },
     elapsed: { domain: 'sensor', keys: ['sensor_elapsed_program_time'] },
     selected_program: { domain: 'select', keys: ['select_program'] },
     active_program: { domain: 'sensor', keys: ['sensor_active_program'] },
@@ -324,7 +329,7 @@ export function hcPlatform(list) {
 export var HC_OVERRIDABLE = ['operation_state', 'door', 'progress', 'finish_time', 'selected_program',
   'active_program', 'power', 'stop', 'pause', 'resume', 'remote_start', 'remote_control', 'connectivity', 'salt', 'rinse_aid', 'energy', 'watts'];
 // Every role, overridable or not.
-export var HC_ALL_ROLES = HC_OVERRIDABLE.concat(['bean_container', 'water_tank', 'drip_tray', 'descale', 'clean', 'idos_1', 'idos_2', 'program', 'phase', 'remaining', 'start_in', 'elapsed',
+export var HC_ALL_ROLES = HC_OVERRIDABLE.concat(['bean_container', 'water_tank', 'drip_tray', 'descale', 'clean', 'idos_1', 'idos_2', 'program', 'phase', 'remaining', 'start_in', 'finish_in', 'delay', 'elapsed',
   'total', 'operation', 'start'], Object.keys(HC_COMMON_ROLES).filter((r) => HC_OVERRIDABLE.indexOf(r) < 0));
 
 // Registry entries grouped by device, built once per `hass.entities` object (it only changes with the registry).
