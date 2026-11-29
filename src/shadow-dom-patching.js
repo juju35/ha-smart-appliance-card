@@ -184,6 +184,12 @@ export class HomeConnectBaseCard extends HTMLElement {
         return;
       }
       var fmt = { left: this._leftText, ends: this._endsAt, time: this._timeLine }[el.dataset.tick] || this._timeLine;
+      if (el.dataset.tick === 'delay') {
+        var d = this._delayInfo();
+        if (d && el.textContent !== d.value) el.textContent = d.value;
+        if (d && el.title !== d.title) el.title = d.title;
+        return;
+      }
       var txt = el.dataset.tick === 'waiting'
         ? (i.waiting && this._t('door_waiting').replace('{t}', this._ago(i.waiting)))
         : el.dataset.tick === 'start' ? (i.start && this._startsText(i.start))
@@ -726,6 +732,9 @@ export class HomeConnectBaseCard extends HTMLElement {
 
     // Controls.
     var controls = '';
+    // Before starting: the delay (« Ends at 18:00 » or « Starts at 01:00 »), sent with the start.
+    var delayHtml = c.show_controls && online && powerOn && !running ? this._delayHtml(ent) : '';
+    if (delayHtml) this._ticking = true;
     if (c.show_controls && online && powerOn) {
       var ab = this._actionButtons(ent, state, running, false);
       var btns = ab.btns;
@@ -733,7 +742,7 @@ export class HomeConnectBaseCard extends HTMLElement {
         var confirming = this._confirming === 'stop';
         btns.push(`<button class="btn danger${confirming ? ' armed' : ''}" data-action="stop"><ha-icon icon="mdi:stop"></ha-icon>${this._t(confirming ? 'confirm' : 'stop')}</button>`);
       }
-      if (btns.length) controls = `<div class="controls">${btns.join('')}</div>`;
+      if (btns.length) controls = `${delayHtml}<div class="controls">${btns.join('')}</div>`;
       if (!running && !ab.remoteOk && btns.length) controls += `<div class="hint"><ha-icon icon="mdi:information-outline"></ha-icon>${this._t('remote_start_off')}</div>`;
     }
 
@@ -799,7 +808,7 @@ export class HomeConnectBaseCard extends HTMLElement {
     var nZones = zonesHtml ? ent.zones.length : 0;
     this._rows = hcRows(base + (nZones ? HC_PX.section + Math.ceil(nZones / 2) * HC_PX.zoneRow : 0) +
       (this._nSetpoints ? HC_PX.section + this._nSetpoints * HC_PX.stepRow : 0) + (programHtml ? HC_PX.program : 0) + optPx + own.px + (errorHtml ? HC_PX.error : 0) +
-      (controls ? HC_PX.controls : 0) + (controls.indexOf('class="hint"') >= 0 ? HC_PX.hint : 0));
+      (controls ? HC_PX.controls : 0) + (controls.indexOf('class="hint"') >= 0 ? HC_PX.hint : 0) + (controls.indexOf('data-tick="delay"') >= 0 ? HC_PX.stepRow : 0));
     hcMorph(this.shadowRoot, this._styles(color) + '<ha-card>' +
       (this._illustrated ? banner() : '<div class="header">' + logo +
         '<div class="titles"><div class="trow"><div class="name">' + hcEsc(name) + '</div>' + this._pill(statusText) + '</div>' +
@@ -982,6 +991,49 @@ export class HomeConnectBaseCard extends HTMLElement {
     if (a.max != null) v = Math.min(Number(a.max), v);
     if (v === cur) return;
     this._guard(id, () => this._option('number', 'set_value', { entity_id: id, value: v }));
+  }
+
+  // The delay before a start: the number in seconds (or minutes / hours), whether it sets when the program ends
+  // ("finish in") or when it starts ("start in"), and the texts of its row.
+  _delayInfo() {
+    var id = this._r?.ent?.delay, s = this._st(id);
+    if (!s || !this._avail(id)) return null;
+    var unit = { s: 1, min: 60, h: 3600 }[s.attributes.unit_of_measurement] || 1;
+    var secs = Number(s.state) * unit;
+    if (!Number.isFinite(secs)) return null;
+    var finishMode = /finish/.test(this._hass.entities?.[id]?.translation_key || id);
+    var at = new Date(Date.now() + secs * 1000);
+    var title = secs >= 60 ? this._t('starts_in').replace('{t}', this._until(at)) : '';
+    return { id, unit, secs, finishMode, a: s.attributes, label: this._t(finishMode ? 'ends_at' : 'starts_at'), title,
+      value: !finishMode && secs < 60 ? this._t('delay_now') : this._clock(at) };
+  }
+
+  _delayHtml() {
+    var d = this._delayInfo();
+    if (!d) return '';
+    var busy = this._pending.has(d.id);
+    var min = d.a.min != null ? Number(d.a.min) * d.unit : 0, max = d.a.max != null ? Number(d.a.max) * d.unit : Infinity;
+    var btn = (dir, icon, key) => {
+      var off = busy || (dir < 0 ? d.secs <= min : d.secs >= max);
+      return `<button class="sb" data-step="${hcEsc(d.id)}" data-delay="1" data-dir="${dir}" title="${hcEsc(this._t(key))}" aria-label="${hcEsc(this._t(key))}"${off ? ' disabled' : ''}><ha-icon icon="${icon}"></ha-icon></button>`;
+    };
+    return `<div class="stepper delay"><ha-icon class="di" icon="mdi:timer-play-outline"></ha-icon><span class="sl">${hcEsc(d.label)}</span>` +
+      `${btn(-1, 'mdi:minus', 'delay_earlier')}<span class="sv" data-tick="delay" title="${hcEsc(d.title)}">${hcEsc(d.value)}</span>${btn(1, 'mdi:plus', 'delay_later')}</div>`;
+  }
+
+  // One press moves the time it ends (or starts) to the previous or next half hour; « start in » goes back to now.
+  _stepDelay(dir) {
+    var d = this._delayInfo();
+    if (!d || !dir) return;
+    var now = Date.now(), half = 1800000, t = now + d.secs * 1000;
+    var next = dir > 0 ? Math.floor(t / half) * half + half : Math.ceil(t / half) * half - half;
+    var step = (Number(d.a.step) > 0 ? Number(d.a.step) : 1) * d.unit;
+    var secs = Math.round((next - now) / 1000 / step) * step;
+    if (!d.finishMode && secs < 1800) secs = dir > 0 ? Math.max(secs, step) : 0;
+    if (d.a.min != null) secs = Math.max(Number(d.a.min) * d.unit, secs);
+    if (d.a.max != null) secs = Math.min(Number(d.a.max) * d.unit, secs);
+    if (secs === d.secs) return;
+    this._guard(d.id, () => this._option('number', 'set_value', { entity_id: d.id, value: secs / d.unit }));
   }
 
   // Chips of the `sensors` option: the state of each (with its unit), its name first when one is given.
@@ -1324,6 +1376,7 @@ export class HomeConnectBaseCard extends HTMLElement {
       '.steppers { display: flex; flex-direction: column; gap: 6px; }' +
       '.stepper { display: flex; align-items: center; gap: 8px; min-width: 0; }' +
       '.stepper .sl { flex: 1; min-width: 0; font-size: 13px; color: var(--secondary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }' +
+      '.stepper.delay { margin-top: 10px; } .stepper .di { --mdc-icon-size: 18px; width: 18px; height: 18px; flex: none; color: var(--secondary-text-color); }' +
       '.stepper .sv { min-width: 56px; text-align: center; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }' +
       '.sb { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; flex: none; border-radius: 50%;' +
         ' background: var(--secondary-background-color, rgba(128,128,128,0.12)); color: var(--primary-text-color); }' +
@@ -1443,7 +1496,8 @@ export class HomeConnectBaseCard extends HTMLElement {
       return;
     }
     if (btn.dataset.step) {
-      this._stepSetpoint(btn.dataset.step, Number(btn.dataset.dir));
+      if (btn.dataset.delay) this._stepDelay(Number(btn.dataset.dir));
+      else this._stepSetpoint(btn.dataset.step, Number(btn.dataset.dir));
       return;
     }
     if (btn.dataset.entity) {
