@@ -165,8 +165,14 @@ test("Home Connect Local: the delay before a start, kept by the card and sent wi
     hass.entities["number.bosch_dishwasher_finish_in"] = {
       entity_id: "number.bosch_dishwasher_finish_in", device_id: "a1", platform: "homeconnect_ws", translation_key: "number_finish_in",
     };
+    hass.services = { homeconnect_ws: { start_program: {} } };
     return hass;
   };
+  // No start_program service (older Home Connect Local), or no program length to count the end from: no row.
+  const noService = finishIn(hcLocal("ready", "off"), 9600);
+  delete noService.services;
+  assert.doesNotMatch(render(noService).html, /stepper delay/, "no row without start_program");
+  assert.doesNotMatch(render(finishIn(hcLocal("ready", "off"), 0)).html, /stepper delay/, "no row without the program's length");
   // Finish in: 9600 s, the program's 2 h 40 min. Starts now, ends in 2 h 40 (in the title); nothing earlier.
   const hass = finishIn(hcLocal("ready", "off"), 9600);
   const { card, html } = render(hass);
@@ -202,6 +208,7 @@ test("Home Connect Local: the delay before a start, kept by the card and sent wi
 
   // Start in at 0: "Now", nothing earlier; + then Start sends start_in.
   const dw = hcLocal("ready", "off");
+  dw.services = { homeconnect_ws: { start_program: {} } };
   dw.states["number.bosch_dishwasher_start_in"] = st("0", { min: 0, max: 86400, step: 60, unit_of_measurement: "s", device_class: "duration" });
   dw.entities["number.bosch_dishwasher_start_in"] = {
     entity_id: "number.bosch_dishwasher_start_in", device_id: "a1", platform: "homeconnect_ws", translation_key: "number_start_in",

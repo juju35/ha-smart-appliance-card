@@ -1011,6 +1011,8 @@ export class HomeConnectBaseCard extends HTMLElement {
   _delayInfo() {
     var r = this._r, id = r?.ent?.delay, s = this._st(id);
     if (!s || !this._avail(id) || r.platform !== 'homeconnect_ws') return null;
+    // The delay goes with the start through start_program, which older Home Connect Local versions don't have.
+    if (!this._hass.services?.homeconnect_ws?.start_program) return null;
     var unit = { s: 1, min: 60, h: 3600 }[s.attributes.unit_of_measurement] || 1;
     var base = Number(s.state) * unit;
     if (!Number.isFinite(base)) return null;
@@ -1020,6 +1022,8 @@ export class HomeConnectBaseCard extends HTMLElement {
     var now = Date.now();
     if (this._delayAt != null && this._delayAt - now < 60000) this._delayAt = null;
     var finishMode = /finish/.test(this._hass.entities?.[id]?.translation_key || id);
+    // "Finish in" counts from the start to the end: without the program's length, the delay alone would end it then.
+    if (finishMode && !(base > 0)) return null;
     var length = finishMode ? base : 0;
     var max = s.attributes.max != null ? Number(s.attributes.max) * unit : 86400;
     var wait = this._delayAt != null ? Math.round((this._delayAt - now) / 60000) * 60 : 0;
@@ -1048,6 +1052,8 @@ export class HomeConnectBaseCard extends HTMLElement {
     if (!d || !dir) return;
     var now = Date.now(), half = 1800000, start = this._delayAt != null ? this._delayAt : now;
     var next = dir > 0 ? Math.floor(start / half) * half + half : Math.ceil(start / half) * half - half;
+    // Less than a minute before a half hour, + goes to the next one rather than staying on "Now".
+    if (dir > 0 && next - now < 60000) next += half;
     next = Math.min(next, now + d.maxWait * 1000);
     this._delayAt = next - now >= 60000 ? next : null;
     this._sig = null;
