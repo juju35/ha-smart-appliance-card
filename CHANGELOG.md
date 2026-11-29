@@ -3,7 +3,7 @@
 ## 2.14.0 - 2026-11-29
 
 ### Features
-- **Delayed start from the card** (Home Connect Local): before a start, a row with the time the program will end (*Ends at 18:00*, washers and dryers: the `number_finish_in` option) or start (*Starts at 01:00*, dishwashers: `number_start_in`; *Now* at 0), between − / + buttons that move it to the previous or next half hour, the time until then in its tooltip. The integration sends the program's options with the start, so **Start** then waits for it; the appliance shows the same end time. The row is gone once the program runs, and follows the clock (30 s tick).
+- **Delayed start from the card** (Home Connect Local): before a start, a row with the time the program will end (*Ends at 18:00*, washers and dryers: the `number_finish_in` option) or start (*Starts at 01:00*, dishwashers: `number_start_in`; *Now* at 0), between − / + buttons that move it to the previous or next half hour (never before the program's length for *finish in*), the time until then in its tooltip. The appliance refuses the delay as a change of the selected program (`ProcessStateNotCompliant`), so the card keeps the time chosen and **Start** sends it with the start through Home Connect Local's `homeconnect_ws.start_program` service (`finish_in` / `start_in`); without a choice, Start presses the start button as before. The row is gone once the program runs, and follows the clock (30 s tick).
 
 ## 2.13.1 - 2026-11-26
 

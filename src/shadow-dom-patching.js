@@ -733,6 +733,7 @@ export class HomeConnectBaseCard extends HTMLElement {
     // Controls.
     var controls = '';
     // Before starting: the delay (« Ends at 18:00 » or « Starts at 01:00 »), sent with the start.
+    if (running) this._delayAt = null;
     var delayHtml = c.show_controls && online && powerOn && !running ? this._delayHtml(ent) : '';
     if (delayHtml) this._ticking = true;
     if (c.show_controls && online && powerOn) {
@@ -993,47 +994,63 @@ export class HomeConnectBaseCard extends HTMLElement {
     this._guard(id, () => this._option('number', 'set_value', { entity_id: id, value: v }));
   }
 
-  // The delay before a start: the number in seconds (or minutes / hours), whether it sets when the program ends
-  // ("finish in") or when it starts ("start in"), and the texts of its row.
+  // The delay before a start. The appliance refuses it as a change of the selected program (ProcessStateNotCompliant),
+  // so the card keeps the time chosen (`_delayAt`) and sends it with the start. The number gives the mode — when the
+  // program ends ("finish in") or starts ("start in") — and the earliest value: for "finish in", the program's length.
   _delayInfo() {
-    var id = this._r?.ent?.delay, s = this._st(id);
-    if (!s || !this._avail(id)) return null;
+    var r = this._r, id = r?.ent?.delay, s = this._st(id);
+    if (!s || !this._avail(id) || r.platform !== 'homeconnect_ws') return null;
     var unit = { s: 1, min: 60, h: 3600 }[s.attributes.unit_of_measurement] || 1;
-    var secs = Number(s.state) * unit;
-    if (!Number.isFinite(secs)) return null;
+    var base = Number(s.state) * unit;
+    if (!Number.isFinite(base)) return null;
+    // A choice made for another program is dropped.
+    var prog = this._val(r.ent.selected_program);
+    if (this._delayProg !== prog) { this._delayProg = prog; this._delayAt = null; }
     var finishMode = /finish/.test(this._hass.entities?.[id]?.translation_key || id);
-    var at = new Date(Date.now() + secs * 1000);
-    var title = secs >= 60 ? this._t('starts_in').replace('{t}', this._until(at)) : '';
-    return { id, unit, secs, finishMode, a: s.attributes, label: this._t(finishMode ? 'ends_at' : 'starts_at'), title,
+    var now = Date.now(), floor = finishMode ? base : 0;
+    var max = s.attributes.max != null ? Number(s.attributes.max) * unit : 86400;
+    // The time chosen is kept as is (18:00), the delay sent in whole minutes; never before the earliest.
+    var at = new Date(this._delayAt != null ? Math.max(this._delayAt, now + floor * 1000) : now + base * 1000);
+    var secs = this._delayAt != null ? Math.max(floor, Math.round((at - now) / 60000) * 60) : base;
+    return { id, finishMode, secs, floor, max, chosen: this._delayAt != null && secs > floor,
+      label: this._t(finishMode ? 'ends_at' : 'starts_at'),
+      title: secs >= 60 ? this._t('starts_in').replace('{t}', this._until(at)) : '',
       value: !finishMode && secs < 60 ? this._t('delay_now') : this._clock(at) };
   }
 
   _delayHtml() {
     var d = this._delayInfo();
     if (!d) return '';
-    var busy = this._pending.has(d.id);
-    var min = d.a.min != null ? Number(d.a.min) * d.unit : 0, max = d.a.max != null ? Number(d.a.max) * d.unit : Infinity;
     var btn = (dir, icon, key) => {
-      var off = busy || (dir < 0 ? d.secs <= min : d.secs >= max);
+      var off = this._starting || (dir < 0 ? d.secs <= d.floor : d.secs >= d.max);
       return `<button class="sb" data-step="${hcEsc(d.id)}" data-delay="1" data-dir="${dir}" title="${hcEsc(this._t(key))}" aria-label="${hcEsc(this._t(key))}"${off ? ' disabled' : ''}><ha-icon icon="${icon}"></ha-icon></button>`;
     };
     return `<div class="stepper delay"><ha-icon class="di" icon="mdi:timer-play-outline"></ha-icon><span class="sl">${hcEsc(d.label)}</span>` +
       `${btn(-1, 'mdi:minus', 'delay_earlier')}<span class="sv" data-tick="delay" title="${hcEsc(d.title)}">${hcEsc(d.value)}</span>${btn(1, 'mdi:plus', 'delay_later')}</div>`;
   }
 
-  // One press moves the time it ends (or starts) to the previous or next half hour; « start in » goes back to now.
+  // One press moves the time it ends (or starts) to the previous or next half hour, never before the program's length
+  // ("finish in") or now ("start in"). Nothing is sent until Start.
   _stepDelay(dir) {
     var d = this._delayInfo();
     if (!d || !dir) return;
     var now = Date.now(), half = 1800000, t = now + d.secs * 1000;
     var next = dir > 0 ? Math.floor(t / half) * half + half : Math.ceil(t / half) * half - half;
-    var step = (Number(d.a.step) > 0 ? Number(d.a.step) : 1) * d.unit;
-    var secs = Math.round((next - now) / 1000 / step) * step;
-    if (!d.finishMode && secs < 1800) secs = dir > 0 ? Math.max(secs, step) : 0;
-    if (d.a.min != null) secs = Math.max(Number(d.a.min) * d.unit, secs);
-    if (d.a.max != null) secs = Math.min(Number(d.a.max) * d.unit, secs);
-    if (secs === d.secs) return;
-    this._guard(d.id, () => this._option('number', 'set_value', { entity_id: d.id, value: secs / d.unit }));
+    next = Math.min(next, now + d.max * 1000);
+    if (!d.finishMode && dir < 0 && next - now < half) next = now;
+    this._delayAt = next - now > d.floor * 1000 + 30000 ? next : null;
+    this._sig = null;
+    this._update();
+  }
+
+  // The start with the delay chosen: Home Connect Local's start_program service, which sends it with the start.
+  _delayedStart() {
+    var d = this._delayInfo();
+    if (!d?.chosen || !this._r.deviceId) return null;
+    var secs = d.secs, dur = { hours: Math.floor(secs / 3600), minutes: Math.floor((secs % 3600) / 60), seconds: secs % 60 };
+    var data = { device_id: this._r.deviceId };
+    data[d.finishMode ? 'finish_in' : 'start_in'] = dur;
+    return { domain: 'homeconnect_ws', service: 'start_program', data };
   }
 
   // Chips of the `sensors` option: the state of each (with its unit), its name first when one is given.
@@ -1617,13 +1634,14 @@ export class HomeConnectBaseCard extends HTMLElement {
 
   // Selecting an option on the "active program" select starts it.
   async _start() {
-    var cmd = this._cmd('start');
+    var cmd = this._delayedStart() || this._cmd('start');
     if (this._starting || this._reloading || !cmd) return;
     this._starting = true;
     this._clearError();
     this._update();
     try {
       await this._callRetry(cmd.domain, cmd.service, cmd.data);
+      this._delayAt = null;
     } catch (err) {
       this._showError(HC_RETRYABLE.test(hcErrText(err)) ? 'start_rejected' : 'start_failed', err);
     } finally {
