@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.15.0 - 2026-11-30
+
+### Features
+- LocalThings fridges (#125): found without a `device_id` from their entities (fridge and freezer temperatures and setpoints, per-compartment entities, rapid fridge), even when the device was renamed.
+- Cold appliances: a setpoint given as a list of temperatures (LocalThings' fridge temperature select) is paired with its compartment (*4 °C → 3 °C*) and gets − / + buttons that step through the values it accepts; it is no longer listed as a program option.
+- Fridge-freezers with several doors: one chip per open door, by its name (*Freezer door · Door open*), a single *Door closed* chip when all are closed.
+
 ## 2.14.0 - 2026-11-29
 
 ### Features

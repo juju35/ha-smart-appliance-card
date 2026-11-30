@@ -377,7 +377,7 @@ export function hcDeviceRoles(hass, deviceId) {
   var opts = platform === 'home_connect' ? list : list.filter((e) => e.entity_category !== 'diagnostic' &&
     (platform !== 'homeconnect_ws' || (e.entity_category !== 'config' && HC_NOT_OPTIONS.indexOf(e.translation_key) < 0 && !powerDup(e))) &&
     (platform !== 'localthings' || e.entity_category !== 'config'));
-  var ids = opts.map((e) => e.entity_id);
+  var ids = opts.map((e) => e.entity_id).filter((id) => !(id.indexOf('select.') === 0 && HC_SETPOINT_SELECT.test(hass.entities[id]?.translation_key || id)));
   cached = {
     count: list.length,
     platform: platform,
@@ -385,6 +385,7 @@ export function hcDeviceRoles(hass, deviceId) {
     switches: ids.filter((id) => id.indexOf('switch.') === 0),
     selects: ids.filter((id) => id.indexOf('select.') === 0),
     temps: hcTempIds(hass, list),
+    doors: hcDoorIds(hass, list),
     zones: hcZoneIds(hass, list),
   };
   byDevice.set(deviceId, cached);
@@ -405,9 +406,25 @@ export function hcTempIds(hass, list) {
   var unit = (s) => /°[CF]/.test(s.attributes.unit_of_measurement || '');
   var pick = (domain, test) => list.filter((e) => e.entity_id.split('.')[0] === domain && e.entity_category !== 'diagnostic' &&
     test(hass.states[e.entity_id])).map((e) => e.entity_id);
+  // A setpoint some appliances only offer as a list of values (LocalThings' fridge temperature: 1, 2, 3, 4, 7): a select
+  // keyed as a temperature setpoint whose value is a number. Settings, so entity_category `config` is kept here.
+  var spSelect = (e) => e.entity_id.split('.')[0] === 'select' && HC_SETPOINT_SELECT.test(e.translation_key || e.entity_id) &&
+    Number.isFinite(Number(hass.states[e.entity_id]?.state));
   return pick('climate', (s) => s.attributes.current_temperature != null)
     .concat(pick('sensor', (s) => s.attributes.device_class === 'temperature' || unit(s)))
-    .concat(pick('number', unit)).slice(0, 6);
+    .concat(pick('number', unit))
+    .concat(list.filter(spSelect).map((e) => e.entity_id)).slice(0, 6);
+}
+// Only a cold compartment's (LocalThings' cooler / freezer): an oven's or a washer's temperature select stays a program
+// option, and is never shown as a measured temperature.
+export var HC_SETPOINT_SELECT = /(cooler|fridge|freezer|refrigerator)_temperature_setpoint$/;
+
+// The doors of an appliance with several (a fridge-freezer's fridge and freezer doors): its door binary sensors, without
+// the one LocalThings adds for "any door open" when it also reports them one by one.
+export function hcDoorIds(hass, list) {
+  var doors = list.filter((e) => e.entity_id.indexOf('binary_sensor.') === 0 && e.entity_category !== 'diagnostic' &&
+    hass.states[e.entity_id] && hcIsDoor(hass.states[e.entity_id]));
+  return doors.length > 1 ? doors.filter((e) => e.translation_key !== 'door_open').map((e) => e.entity_id) : doors.map((e) => e.entity_id);
 }
 
 // The measured temperatures of a cold appliance, each with the setpoint (a `number`) of its compartment when there is one:
@@ -416,8 +433,9 @@ export function hcTempIds(hass, list) {
 export function hcTempPairs(ids) {
   var obj = (id) => id.split('.')[1];
   var shared = (a, b) => { var n = 0; while (n < a.length && a[n] === b[n]) n++; return n; };
-  var measured = ids.filter((id) => id.indexOf('number.') !== 0);
-  var setpoints = ids.filter((id) => id.indexOf('number.') === 0);
+  var isSetpoint = (id) => id.indexOf('number.') === 0 || id.indexOf('select.') === 0;
+  var measured = ids.filter((id) => !isSetpoint(id));
+  var setpoints = ids.filter(isSetpoint);
   var pairs = measured.map((id) => ({ temp: id, setpoint: undefined }));
   setpoints.forEach((sp) => {
     var best = -1, at = -1, tie = false;
@@ -487,7 +505,7 @@ export var HC_WS_TYPES = {
 // LocalThings names the device after its type: "Samsung Oven (NV7B4445VAK)".
 export var HC_LOCALTHINGS_TYPES = {
   Washer: 'washer', Dryer: 'dryer', Dishwasher: 'dishwasher', Oven: 'oven', Range: 'oven', Microwave: 'microwave',
-  Cooktop: 'hob', 'Range Hood': 'hood', Refrigerator: 'fridge', 'Air Dresser': 'styler',
+  Cooktop: 'hob', 'Range Hood': 'hood', Refrigerator: 'fridge', 'Kimchi Refrigerator': 'fridge', 'Air Dresser': 'styler',
 };
 // [kind, translation keys any one of which gives it away], in order.
 export var HC_KEY_KINDS = [
@@ -504,7 +522,10 @@ export var HC_KEY_KINDS = [
   ['hob', (k) => (k.favorite_short_press || k.favorite_long_press) && (k.preheat_finished || k.alarm_clock_elapsed)],
   ['wine_cooler', ['wine_compartment_setpoint_temperature']],
   ['fridge', ['refrigerator_setpoint_temperature', 'refrigerator_super_mode', 'cooler_temperature', 'power_cool',
-    'refrigerator_temperature_level', 'refrigerator_door', 'super_cool', 'bio_fresh_plus', 'hydro_breeze']],
+    'refrigerator_temperature_level', 'refrigerator_door', 'super_cool', 'bio_fresh_plus', 'hydro_breeze',
+    // LocalThings: its fridge keys, and the per-compartment entities only its fridges have (#125).
+    'fridge_temperature', 'fridge_setpoint', 'cooler_temperature_setpoint', 'rapid_fridge', 'instance_temperature',
+    'instance_setpoint', 'instance_open']],
   ['freezer', ['freezer_setpoint_temperature', 'freezer_super_mode', 'freezer_temperature', 'power_freeze', 'super_frost', 'ice_maker']],
   // A Liebherr appliance with no super mode: a fridge until told otherwise (`kind`).
   ['fridge', (k) => k.setpoint_temperature || k.setpoint_temperature_top_zone],

@@ -694,3 +694,44 @@ test("hOn: dishwasher and tumble dryer told apart, salt and rinse aid alerts, ov
   const ac = device("hon", { manufacturer: "haier", name: "Climate" }, [["sensor.climate_mode", "1", {}, { translation_key: "climate_mode" }]]);
   assert.equal(hcKindOf(ac, "a1"), null);
 });
+
+// LocalThings fridge-freezer (#125): renamed device, per-compartment entities, a setpoint select, two doors.
+const ltFridge = (door1 = "off", door2 = "off") =>
+  device("localthings", { manufacturer: "Samsung", model: "RB38A", name: "Kitchen fridge" }, [
+    ["sensor.fridge_cooler_temperature", "4", { unit_of_measurement: "°C", device_class: "temperature" }, { translation_key: "instance_temperature" }],
+    ["sensor.fridge_freezer_temperature", "-18", { unit_of_measurement: "°C", device_class: "temperature" }, { translation_key: "instance_temperature" }],
+    ["number.fridge_freezer_setpoint", "-19", { unit_of_measurement: "°C", min: -23, max: -15, step: 1 }, { translation_key: "instance_setpoint" }],
+    ["select.fridge_cooler_temperature_setpoint", "3", { options: ["1", "2", "3", "4", "7"] }, { translation_key: "cooler_temperature_setpoint", entity_category: "config" }],
+    ["binary_sensor.fridge_door", door1 === "on" || door2 === "on" ? "on" : "off", { device_class: "door" }, { translation_key: "door_open" }],
+    ["binary_sensor.fridge_cooler_door", door1, { device_class: "door", friendly_name: "Kitchen fridge Cooler door" }, { translation_key: "instance_open" }],
+    ["binary_sensor.fridge_freezer_door", door2, { device_class: "door", friendly_name: "Kitchen fridge Freezer door" }, { translation_key: "instance_open" }],
+    ["switch.fridge_autofill", "off", {}, { translation_key: "autofill" }],
+  ]);
+
+test("LocalThings fridge: found by its entities, setpoint select with − / +, one chip per open door", async () => {
+  const hass = { ...ltFridge(), config: { unit_system: { temperature: "°C" } } };
+  assert.equal(hcKindOf(hass, "a1"), "fridge");
+  const { card, html } = render(hass);
+  assert.match(html, /4 °C → 3 °C/, "the fridge setpoint given as a select");
+  assert.match(html, /-18 °C → -19 °C/);
+  assert.match(html, /data-step="select.fridge_cooler_temperature_setpoint" data-dir="1"/);
+  assert.doesNotMatch(html, /data-select="select.fridge_cooler_temperature_setpoint"/, "not a program option");
+  assert.match(html, /Door closed/);
+  const click = (id, dir) => card._onClick({ composedPath: () => [{ dataset: { step: id, dir: String(dir) } }] });
+  click("select.fridge_cooler_temperature_setpoint", 1);
+  await new Promise((r) => setTimeout(r));
+  assert.deepEqual(plain(hass.calls[0]), ["select", "select_option", { entity_id: "select.fridge_cooler_temperature_setpoint", option: "4" }]);
+  // The freezer door open: its own chip, by its name.
+  // An oven's temperature select stays a program option, never a temperature chip
+  const oven = device("localthings", { manufacturer: "Samsung", name: "Samsung Oven (NV7B)" }, [
+    ["sensor.oven_machine_state", "idle", {}, { translation_key: "machine_state" }],
+    ["select.oven_temperature_setpoint", "180", { options: ["160", "180", "200"] }, { translation_key: "oven_temperature_setpoint" }],
+  ]);
+  const ovenCard = render(oven).card;
+  assert.ok(ovenCard._r.ent.option_selects.includes("select.oven_temperature_setpoint"));
+  assert.ok(!ovenCard._r.ent.temps.includes("select.oven_temperature_setpoint"));
+  const open = render({ ...ltFridge("off", "on"), config: hass.config }).html;
+  assert.match(open, /Freezer door · Door open/);
+  assert.doesNotMatch(open, /Cooler door · Door open/);
+  assert.doesNotMatch(open, /Door closed/);
+});
