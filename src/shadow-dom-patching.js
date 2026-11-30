@@ -6,7 +6,7 @@
 // A custom element (ha-icon, ha-card…) may set attributes on itself (a style, a state): it only loses those the
 // previous render gave it (hcTplAttrs) and are no longer in this one.
 import { HC_CYCLE_ACTIVE, HC_CYCLE_HISTORY, HC_CYCLE_REFRESH, HC_DOOR_GRACE, HC_DOOR_HISTORY, HC_ERROR_TIMEOUT, HC_NO_POWER_OFF, HC_RETRYABLE, HC_RETRY_DELAY, hcCycleEnergy, hcDelay, hcErrText, hcEsc, hcLang, hcLocale, hcNoPowerOff, hcSince, hcT } from "./i18n-helpers.js";
-import { HC_ALERT_ON, HC_ALL_ROLES, HC_ART, HC_ART_OPEN, HC_BRAND_LOGOS, HC_CMD_PRESS, HC_CMD_SELECTS, HC_CMD_TOGGLES, HC_COLD, HC_CUSTOM_ALERT_ON, HC_FREEZER_WORDS, HC_HOT, HC_OPERATION_OPTIONS, HC_PROFILES, HC_PX, HC_STATE_COLORS, HC_TOO_WARM, hcBrand, hcChip, hcCustomAlerts, hcDeviceRoles, hcFindDevice, hcFocusKey, hcHumanize, hcKindOf, hcMinutes, hcNormState, hcOwnEntities, hcPicture, hcRows, hcTempPairs } from "./appliance-profiles.js";
+import { HC_ALERT_ON, HC_ALL_ROLES, HC_ART, HC_ART_OPEN, HC_BRAND_LOGOS, HC_CLOUD_FINISH_IN, HC_CMD_PRESS, HC_CMD_SELECTS, HC_CMD_TOGGLES, HC_COLD, HC_CUSTOM_ALERT_ON, HC_FREEZER_WORDS, HC_HOT, HC_OPERATION_OPTIONS, HC_PROFILES, HC_PX, HC_STATE_COLORS, HC_TOO_WARM, hcBrand, hcChip, hcCustomAlerts, hcDeviceRoles, hcFindDevice, hcFocusKey, hcHumanize, hcKindOf, hcMinutes, hcNormState, hcOwnEntities, hcPicture, hcRows, hcTempPairs } from "./appliance-profiles.js";
 import { HC_BANNER_DROP, HC_BANNER_STYLE, HC_ICON_COLORS, HC_LAUNDRY, HC_SCENES, PILL_GAP_PX, PILL_GROUND_PX, hcIsNight } from "./illustrated-header.js";
 
 export var hcUid = 0;
@@ -623,6 +623,19 @@ export class HomeConnectBaseCard extends HTMLElement {
         startAt = new Date(finish.getTime() - left * 60000);
       }
     }
+    // Home Connect (#127): while it waits, no finish time, only the delay sent with the start in its number — "start in"
+    // counted from when it was set, or "finish in" (washers, dryers), when it ends. Set when the number last changed or,
+    // the same delay sent again leaving the number as it was, when the appliance went into delayed start.
+    var waitEnd = false;
+    if (!startAt && state === 'delayedstart' && r.platform === 'home_connect' && this._avail(ent.delay)) {
+      var ds = this._st(ent.delay), dSecs = Number(ds.state) * ({ s: 1, min: 60, h: 3600 }[ds.attributes.unit_of_measurement] || 1);
+      var dSince = Math.max(Date.parse(ds.last_changed) || 0, Date.parse(this._st(ent.operation_state)?.last_changed) || 0);
+      var dAt = dSecs > 0 ? (dSince > 0 ? dSince : Date.now()) + dSecs * 1000 : null;
+      if (dAt != null && dAt > Date.now()) {
+        if (!/finish/.test(this._hass.entities?.[ent.delay]?.translation_key || ent.delay)) startAt = new Date(dAt);
+        else if (!finish && HC_CLOUD_FINISH_IN) { finish = new Date(dAt); waitEnd = true; }
+      }
+    }
     if (!finish && running && left != null && left > 0) finish = new Date((startAt ? startAt.getTime() : Date.now()) + left * 60000);
     var clockProgress = false;
     if (progress == null && running) {
@@ -757,7 +770,8 @@ export class HomeConnectBaseCard extends HTMLElement {
     if (running) this._delayAt = null;
     var ab = c.show_controls && online && powerOn ? this._actionButtons(ent, state, running, false) : null;
     // Not while remote start is off: Start is disabled then.
-    var delayHtml = ab && ab.remoteOk && !running ? this._delayHtml(ent) : '';
+    // And only beside a Start button: without one (no active program select, no selected program) it would start nothing.
+    var delayHtml = ab && ab.remoteOk && !running && this._cmd('start') ? this._delayHtml(ent) : '';
     if (delayHtml) this._ticking = true;
     if (ab) {
       var btns = ab.btns;
@@ -785,10 +799,10 @@ export class HomeConnectBaseCard extends HTMLElement {
     var big = '';
     // Other integrations may give no progress at all (Whirlpool): the state then stands alone, with the finish time.
     var noPct = this._noPct = running && progress == null && r.platform !== 'home_connect';
-    if (startAt) {
+    if (startAt || waitEnd) {
       // Waiting for a delayed start: when it starts, and when it will end, rather than a bar still at 0 %.
       big = `<div class="big pill-echo"><span class="state-big">${hcEsc(statusText)}</span></div>` +
-        `<div class="time" data-tick="start">${hcEsc(this._startsText(startAt))}</div>` +
+        (startAt ? `<div class="time" data-tick="start">${hcEsc(this._startsText(startAt))}</div>` : '') +
         (finish ? `<div class="time" data-tick="ends">${hcEsc(this._endsAt(finish))}</div>` : '');
     } else if ((running && !noPct) || state === 'finished') {
       var pct = state === 'finished' ? 100 : (progress == null ? 0 : progress);
@@ -821,7 +835,7 @@ export class HomeConnectBaseCard extends HTMLElement {
     if (this._compact()) {
       this._rows = hcRows(HC_PX.miniBase + (this._error ? HC_PX.error : 0));
       hcMorph(this.shadowRoot, this._miniHtml({ c, ent, name, color, state, statusText, running, online, powerOn, progress,
-        finish, startAt, progLabel, chips: chips.filter((x) => x.indexOf('chip warn') >= 0 || x.indexOf('chip extra') >= 0 || !online), art, logo, powerBtn,
+        finish, startAt, waitEnd, progLabel, chips: chips.filter((x) => x.indexOf('chip warn') >= 0 || x.indexOf('chip extra') >= 0 || !online), art, logo, powerBtn,
         banner: this._illustrated ? banner() : '' }));
       return;
     }
@@ -1035,9 +1049,11 @@ export class HomeConnectBaseCard extends HTMLElement {
   // longest delay. The row always shows when it starts; for "finish in", when it ends is in its title.
   _delayInfo() {
     var r = this._r, id = r?.ent?.delay, s = this._st(id);
-    if (!s || !this._avail(id) || r.platform !== 'homeconnect_ws') return null;
-    // The delay goes with the start through start_program, which older Home Connect Local versions don't have.
-    if (!this._hass.services?.homeconnect_ws?.start_program) return null;
+    var cloud = r?.platform === 'home_connect';
+    if (!s || !this._avail(id) || (!cloud && r.platform !== 'homeconnect_ws')) return null;
+    // The delay goes with the start: Home Connect's start_selected_program (#127), or Home Connect Local's start_program,
+    // which older versions don't have.
+    if (cloud ? !this._hass.services?.home_connect?.start_selected_program : !this._hass.services?.homeconnect_ws?.start_program) return null;
     var unit = { s: 1, min: 60, h: 3600 }[s.attributes.unit_of_measurement] || 1;
     var base = Number(s.state) * unit;
     if (!Number.isFinite(base)) return null;
@@ -1049,6 +1065,7 @@ export class HomeConnectBaseCard extends HTMLElement {
     var finishMode = /finish/.test(this._hass.entities?.[id]?.translation_key || id);
     // "Finish in" counts from the start to the end: without the program's length, the delay alone would end it then.
     if (finishMode && !(base > 0)) return null;
+    if (finishMode && cloud && !HC_CLOUD_FINISH_IN) return null;
     var length = finishMode ? base : 0;
     var max = s.attributes.max != null ? Number(s.attributes.max) * unit : 86400;
     // Whole minutes, rounded up: a time chosen stays chosen until it has come.
@@ -1056,7 +1073,10 @@ export class HomeConnectBaseCard extends HTMLElement {
     var startAt = this._delayAt != null ? this._delayAt : now, endAt = startAt + length * 1000;
     var title = wait >= 60 ? this._t('starts_in').replace('{t}', this._until(new Date(startAt))) : '';
     if (finishMode) title = `${title ? `${title} · ` : ''}${this._t('ends_at')} ${this._clock(new Date(endAt))}`;
-    return { id, finishMode, wait, length, maxWait: Math.max(0, max - length), secs: wait + length, chosen: wait >= 60,
+    var secs = wait + length, step = Number(s.attributes.step) * unit;
+    // Home Connect takes the delay in its number's steps (washers, dryers: whole minutes).
+    if (cloud && step > 1) secs = Math.ceil(secs / step) * step;
+    return { id, finishMode, wait, length, maxWait: Math.max(0, max - length), secs, chosen: wait >= 60,
       label: this._t('starts_at'), title, value: wait < 60 ? this._t('delay_now') : this._clock(new Date(startAt)) };
   }
 
@@ -1086,10 +1106,16 @@ export class HomeConnectBaseCard extends HTMLElement {
     this._update();
   }
 
-  // The start with the delay chosen: Home Connect Local's start_program service, which sends it with the start.
+  // The start with the delay chosen, sent with it: Home Connect's start_selected_program (the selected program with the
+  // options already set on it, #127), or Home Connect Local's start_program.
   _delayedStart() {
     var d = this._delayInfo();
     if (!d?.chosen || !this._r.deviceId) return null;
+    if (this._r.platform === 'home_connect') {
+      var opt = { device_id: this._r.deviceId };
+      opt[`b_s_h_common_option_${d.finishMode ? 'finish' : 'start'}_in_relative`] = d.secs;
+      return { domain: 'home_connect', service: 'start_selected_program', data: opt };
+    }
     var secs = d.secs, dur = { hours: Math.floor(secs / 3600), minutes: Math.floor((secs % 3600) / 60), seconds: secs % 60 };
     var data = { device_id: this._r.deviceId };
     data[d.finishMode ? 'finish_in' : 'start_in'] = dur;

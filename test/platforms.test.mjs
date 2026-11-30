@@ -246,6 +246,89 @@ test("Home Connect Local: the delay before a start, kept by the card and sent wi
   assert.ok(Math.abs(secsOf(c2[2].start_in) - Math.round((at - n2) / 60000) * 60) <= 60);
 });
 
+// Home Connect (core, cloud): a dishwasher or a washer ready, its delay number ("start in" / "finish in") before a start.
+const hcCloud = (kind, op = "ready", delay = "0") => {
+  const dw = kind === "dishwasher", p = dw ? "dw" : "wm";
+  const program = dw ? "dishcare_dishwasher_program_eco_50" : "laundry_care_washer_program_cotton";
+  const tk = dw ? "start_in_relative" : "finish_in_relative";
+  const hass = device("home_connect", { manufacturer: "Siemens", model: dw ? "SN658X06TE" : "WM14T790" }, [
+    [`sensor.${p}_operation_state`, op, { options: ["inactive", "ready", "delayedstart", "run", "pause", "finished"] }, { translation_key: "operation_state" }],
+    [`select.${p}_selected_program`, program, { options: [program] }, { translation_key: "selected_program" }],
+    [`select.${p}_active_program`, op === "ready" ? "unknown" : program, { options: [program] }, { translation_key: "active_program" }],
+    [`sensor.${p}_program_progress`, "0", { unit_of_measurement: "%" }, { translation_key: "program_progress" }],
+    [`sensor.${p}_program_finish_time`, "unknown", { device_class: "timestamp" }, { translation_key: "program_finish_time" }],
+    [`switch.${p}_power`, "on", {}, { translation_key: "power" }],
+    [`binary_sensor.${p}_remote_start`, "on", {}, { translation_key: "remote_start" }],
+    [`button.${p}_stop_program`, "unknown", {}, { translation_key: "stop_program" }],
+    [`number.${p}_${tk}`, delay, { min: 0, max: 86400, step: dw ? 1 : 60, unit_of_measurement: "s", device_class: "duration" }, { translation_key: tk }],
+  ]);
+  hass.services = { home_connect: { start_selected_program: {}, set_program_and_options: {} } };
+  return hass;
+};
+
+test("Home Connect (core): the delay before a start, sent with start_selected_program (#127)", async () => {
+  // Dishwasher, start in at 0: Now, then + and Start sends the delay in seconds.
+  const dw = hcCloud("dishwasher");
+  const d = render(dw);
+  assert.match(d.html, /class="stepper delay"/);
+  assert.match(d.html, /class="sv" data-tick="delay" title="">Now</);
+  // Nothing chosen: Start selects the active program, as before.
+  await d.card._start();
+  assert.deepEqual(plain(dw.calls[0]).slice(0, 2), ["select", "select_option"]);
+  d.card._stepDelay(1);
+  const wait = Math.ceil((d.card._delayAt - Date.now()) / 60000) * 60;
+  await d.card._start();
+  assert.deepEqual(plain(dw.calls[1]), ["home_connect", "start_selected_program",
+    { device_id: "a1", b_s_h_common_option_start_in_relative: wait }]);
+  // Washers and dryers ("finish in") are left out until confirmed on a real appliance: no row, Start as before.
+  const wm = hcCloud("washer", "ready", "8400");
+  const w = render(wm);
+  assert.doesNotMatch(w.html, /stepper delay/);
+  await w.card._start();
+  assert.deepEqual(plain(wm.calls[0]).slice(0, 2), ["select", "select_option"]);
+  // No start_selected_program (older Home Assistant), remote start off or no delay number: no row.
+  const old = hcCloud("dishwasher");
+  old.services = {};
+  assert.doesNotMatch(render(old).html, /stepper delay/);
+  const remoteOff = hcCloud("dishwasher");
+  remoteOff.states["binary_sensor.dw_remote_start"] = st("off");
+  assert.doesNotMatch(render(remoteOff).html, /stepper delay/);
+  const noNumber = hcCloud("dishwasher");
+  delete noNumber.states["number.dw_start_in_relative"];
+  assert.doesNotMatch(render(noNumber).html, /stepper delay/);
+  // No Start button (no active program select): no delay row either.
+  const noStart = hcCloud("dishwasher");
+  delete noStart.states["select.dw_active_program"];
+  delete noStart.entities["select.dw_active_program"];
+  const ns = render(noStart).html;
+  assert.doesNotMatch(ns, /data-action="start"/);
+  assert.doesNotMatch(ns, /stepper delay/);
+});
+
+test("Home Connect (core): a delayed start shows when it starts from its delay number, not 0 % (#127)", () => {
+  const clock = (ms) => new Date(ms).toLocaleTimeString("en", { hour: "2-digit", minute: "2-digit" });
+  const dw = hcCloud("dishwasher", "delayedstart", "3600");
+  const set = Date.now() - 600000;
+  dw.states["number.dw_start_in_relative"].last_changed = new Date(set).toISOString();
+  const { html } = render(dw);
+  assert.doesNotMatch(html, /<small> %<\/small>/, "no bar at 0 %");
+  assert.ok(html.includes(`data-tick="start">Starts at ${clock(set + 3600000)}`), "starts an hour after it was set");
+  assert.doesNotMatch(html, /stepper delay/, "no delay row while it waits");
+  // The same delay sent again: the number kept its value (and its old last_changed), the appliance went into delayed
+  // start 10 minutes ago — that is when it was set.
+  const again = hcCloud("dishwasher", "delayedstart", "3600");
+  again.states["number.dw_start_in_relative"].last_changed = new Date(Date.now() - 86400000).toISOString();
+  again.states["sensor.dw_operation_state"].last_changed = new Date(set).toISOString();
+  assert.ok(render(again).html.includes(`data-tick="start">Starts at ${clock(set + 3600000)}`), "counted from the delayed start");
+  // The mini card too: when it starts, no bar at 0 %.
+  const m = render(dw, {}, SmartApplianceMiniCard).html;
+  assert.doesNotMatch(m, /class="mbar"/);
+  assert.ok(m.includes(`data-tick="start">Starts at ${clock(set + 3600000)}`));
+  // A washer set by its end is left as before (its "finish in" is not used yet): no end made up from the number.
+  const w = render(hcCloud("washer", "delayedstart", "14400")).html;
+  assert.doesNotMatch(w, /data-tick="ends"/);
+});
+
 test("Home Connect Local: ready shows the program picker and options, Start presses its button", async () => {
   const hass = hcLocal("ready", "on");
   const { card, html } = render(hass);

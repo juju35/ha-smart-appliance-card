@@ -87,14 +87,16 @@ export var hcMini = (Base) => class extends Base {
     // Waiting for a delayed start: no bar still at 0 %, but when it starts (then when it ends, below).
     if (m.startAt) {
       lines.push(`<div class="line"><ha-icon icon="mdi:timer-outline"></ha-icon><span data-tick="start">${hcEsc(this._startsText(m.startAt))}</span></div>`);
-    } else if ((m.running && !this._noPct) || m.state === 'finished') {
+    } else if (!m.waitEnd && ((m.running && !this._noPct) || m.state === 'finished')) {
       var pct = m.state === 'finished' ? 100 : (m.progress == null ? 0 : m.progress);
       bar = `<div class="mbar"><div class="bar"><div class="fill" style="width:${pct}%"></div></div><span class="v">${Math.round(pct)} %</span></div>`;
     }
     if (m.progLabel && m.online && m.powerOn && !m.banner) lines.push(`<div class="line"><ha-icon icon="mdi:tune-variant"></ha-icon><span>${hcEsc(m.progLabel)}</span></div>`);
     if (m.running && m.finish) {
-      var tick = m.startAt ? 'ends' : 'time';
-      var when = m.startAt ? this._endsAt(m.finish) : this._timeLine(m.finish);
+      // Waiting (a start, or only an end: Home Connect washers, #127): when it ends, not a time left counted from now.
+      var waits = m.startAt || m.waitEnd;
+      var tick = waits ? 'ends' : 'time';
+      var when = waits ? this._endsAt(m.finish) : this._timeLine(m.finish);
       lines.push(`<div class="line"><ha-icon icon="mdi:clock-outline"></ha-icon><span data-tick="${tick}">${hcEsc(when)}</span></div>`);
     }
     if (m.chips.length) lines.push(`<div class="chips">${m.chips.join('')}</div>`);
