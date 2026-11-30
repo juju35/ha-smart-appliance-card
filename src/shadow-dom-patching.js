@@ -624,11 +624,13 @@ export class HomeConnectBaseCard extends HTMLElement {
       }
     }
     // Home Connect (#127): while it waits, no finish time, only the delay sent with the start in its number — "start in"
-    // counted from when it was set, or "finish in" (washers, dryers), when it ends.
+    // counted from when it was set, or "finish in" (washers, dryers), when it ends. Set when the number last changed or,
+    // the same delay sent again leaving the number as it was, when the appliance went into delayed start.
     var waitEnd = false;
     if (!startAt && state === 'delayedstart' && r.platform === 'home_connect' && this._avail(ent.delay)) {
-      var ds = this._st(ent.delay), dMin = hcMinutes(ds), dSince = Date.parse(ds.last_changed);
-      var dAt = dMin != null && dMin > 0 ? (Number.isFinite(dSince) ? dSince : Date.now()) + dMin * 60000 : null;
+      var ds = this._st(ent.delay), dSecs = Number(ds.state) * ({ s: 1, min: 60, h: 3600 }[ds.attributes.unit_of_measurement] || 1);
+      var dSince = Math.max(Date.parse(ds.last_changed) || 0, Date.parse(this._st(ent.operation_state)?.last_changed) || 0);
+      var dAt = dSecs > 0 ? (dSince > 0 ? dSince : Date.now()) + dSecs * 1000 : null;
       if (dAt != null && dAt > Date.now()) {
         if (!/finish/.test(this._hass.entities?.[ent.delay]?.translation_key || ent.delay)) startAt = new Date(dAt);
         else if (!finish) { finish = new Date(dAt); waitEnd = true; }

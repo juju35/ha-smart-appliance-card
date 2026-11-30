@@ -318,6 +318,12 @@ test("Home Connect (core): a delayed start shows when it starts from its delay n
   assert.doesNotMatch(html, /<small> %<\/small>/, "no bar at 0 %");
   assert.ok(html.includes(`data-tick="start">Starts at ${clock(set + 3600000)}`), "starts an hour after it was set");
   assert.doesNotMatch(html, /stepper delay/, "no delay row while it waits");
+  // The same delay sent again: the number kept its value (and its old last_changed), the appliance went into delayed
+  // start 10 minutes ago — that is when it was set.
+  const again = hcCloud("dishwasher", "delayedstart", "3600");
+  again.states["number.dw_start_in_relative"].last_changed = new Date(Date.now() - 86400000).toISOString();
+  again.states["sensor.dw_operation_state"].last_changed = new Date(set).toISOString();
+  assert.ok(render(again).html.includes(`data-tick="start">Starts at ${clock(set + 3600000)}`), "counted from the delayed start");
   // Washer set by its end: when it ends.
   const wm = hcCloud("washer", "delayedstart", "14400");
   const w = render(wm).html;
