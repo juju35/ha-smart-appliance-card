@@ -234,6 +234,7 @@ export class HomeConnectBaseCard extends HTMLElement {
     ent.option_switches = found.switches.filter((id) => used.indexOf(id) < 0);
     ent.option_selects = found.selects.filter((id) => used.indexOf(id) < 0);
     ent.temps = found.temps || [];
+    ent.doors = found.doors || [];
     ent.zones = found.zones || [];
     return { deviceId: deviceId, ent: ent, platform: found.platform };
   }
@@ -662,6 +663,12 @@ export class HomeConnectBaseCard extends HTMLElement {
     if (waiting) {
       chips.push(hcChip('chip warn', 'mdi:bell-ring-outline', `<span data-tick="waiting">${hcEsc(this._t('door_waiting').replace('{t}', this._ago(waiting)))}</span>`, ent.door));
       this._ticking = true;
+    } else if (online && HC_COLD.indexOf(kind) >= 0 && !c.entities?.door && ent.doors.length > 1) {
+      // Several doors (fridge and freezer): one chip per open door, by its name; a single chip when all are closed (#125).
+      var open = ent.doors.filter((id) => this._val(id) === 'on');
+      if (open.length) door = 'open';
+      for (const dId of open) chips.push(hcChip('chip warn', 'mdi:door-open', hcEsc(`${this._entityLabel(dId, deviceName)} · ${this._t('door_open')}`), dId));
+      if (!open.length && ent.doors.some((id) => this._val(id) === 'off')) chips.push(hcChip('chip', 'mdi:door-closed', this._t('door_closed'), ent.doors[0]));
     } else if (online && door && ['open', 'closed', 'locked'].indexOf(door) >= 0) {
       var dIcon = door === 'open' ? 'mdi:door-open' : (door === 'locked' ? 'mdi:door-closed-lock' : 'mdi:door-closed');
       chips.push(hcChip(`chip${door === 'open' ? ' warn' : ''}`, dIcon, this._t(`door_${door}`), ent.door));
@@ -799,7 +806,7 @@ export class HomeConnectBaseCard extends HTMLElement {
     var art = c.icon
       ? `<div class="badge"><ha-icon icon="${hcEsc(icon)}"></ha-icon></div>`
       : ((door === 'open' && HC_ART_OPEN[kind]) || HC_ART[kind] || HC_ART.dishwasher);
-    var infoHtml = '<div class="info">' + big + (chips.length ? `<div class="chips">${chips.join('')}</div>` : '') + '</div>';
+    var infoHtml = `<div class="info">${big}${chips.length ? `<div class="chips">${chips.join('')}</div>` : ''}</div>`;
     // Illustrated header: the appliance stands in the banner, the state and its chips fill the row under it.
     var heroHtml = this._illustrated ? `<div class="hero">${infoHtml}${powerBtn}</div>`
       : `<div class="hero">${hcPicture(art, state, !c.icon, this._lit)}${infoHtml}</div>`;
@@ -936,7 +943,7 @@ export class HomeConnectBaseCard extends HTMLElement {
   _tempText(id) {
     var s = this._st(id);
     if (!s || !this._avail(id)) return '';
-    if (id.indexOf('climate.') === 0) {
+    if (id.indexOf('climate.') === 0 || id.indexOf('select.') === 0) {
       var n = this._tempNum(id);
       return n == null ? '' : `${new Intl.NumberFormat(this._locale(), { maximumFractionDigits: 1 }).format(n)} ${this._hass.config?.unit_system?.temperature || '°'}`;
     }
@@ -983,10 +990,11 @@ export class HomeConnectBaseCard extends HTMLElement {
   // − / + for each setpoint (`number`) of a cold appliance, within its min / max, by its step.
   _setpointsHtml(ent, kind, deviceName, online) {
     if (!online || HC_COLD.indexOf(kind) < 0) return '';
-    var rows = ent.temps.filter((id) => id.indexOf('number.') === 0 && this._tempNum(id) != null).map((id) => {
+    var rows = ent.temps.filter((id) => (id.indexOf('number.') === 0 || id.indexOf('select.') === 0) && this._tempNum(id) != null).map((id) => {
       var a = this._st(id).attributes, v = this._tempNum(id), busy = this._pending.has(id);
+      var values = id.indexOf('select.') === 0 ? this._setpointValues(id) : null;
       var btn = (dir, icon, key) => {
-        var end = dir < 0 ? a.min : a.max;
+        var end = values ? values[dir < 0 ? 0 : values.length - 1] : (dir < 0 ? a.min : a.max);
         var off = busy || (end != null && (dir < 0 ? v <= Number(end) : v >= Number(end)));
         return `<button class="sb" data-step="${hcEsc(id)}" data-dir="${dir}" title="${hcEsc(this._t(key))}" aria-label="${hcEsc(this._t(key))}"${off ? ' disabled' : ''}><ha-icon icon="${icon}"></ha-icon></button>`;
       };
@@ -997,9 +1005,21 @@ export class HomeConnectBaseCard extends HTMLElement {
     return rows.length ? `<div class="section"><div class="section-title"><ha-icon icon="mdi:thermometer"></ha-icon>${this._t('temperature')}</div><div class="steppers">${rows.join('')}</div></div>` : '';
   }
 
+  // The values a setpoint select accepts, as numbers in increasing order.
+  _setpointValues(id) {
+    return (this._st(id)?.attributes.options || []).map(Number).filter(Number.isFinite).sort((x, y) => x - y);
+  }
+
   _stepSetpoint(id, dir) {
     var s = this._st(id), cur = this._tempNum(id);
     if (!s || cur == null || !dir) return;
+    if (id.indexOf('select.') === 0) {
+      // The next value it accepts on that side (they need not be contiguous), sent as the option it was given as.
+      var next = this._setpointValues(id).filter((x) => (dir > 0 ? x > cur : x < cur)).sort((x, y) => (dir > 0 ? x - y : y - x))[0];
+      var option = next == null ? null : (s.attributes.options || []).find((o) => Number(o) === next);
+      if (option != null) this._guard(id, () => this._option('select', 'select_option', { entity_id: id, option: option }));
+      return;
+    }
     var a = s.attributes, step = Number(a.step) > 0 ? Number(a.step) : 1;
     var digits = (String(step).split('.')[1] || '').length;
     var v = Number((Math.round((cur + dir * step) / step) * step).toFixed(digits));

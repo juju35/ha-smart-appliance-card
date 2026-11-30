@@ -50,7 +50,7 @@ Pick the appliance: the card works out its type and its brand, and finds all its
 - Program options before starting, and the settings of appliances without programs (super modes, fan stage…)
 - A delayed start before starting (Home Connect Local): *Starts at* [−] **Now** [+], moved by half hours, the end in the tooltip on a washer or dryer; **Start** then waits for it
 - Temperatures of fridges, freezers and wine cabinets (each compartment's temperature with its setpoint, *6 °C → 4 °C*), and of ovens while cooking
-- − / + buttons to change a fridge or freezer setpoint from the card, and a *Too warm* alert when a compartment goes above a threshold (`temperature_alert`, `freezer_temperature_alert`)
+- − / + buttons to change a fridge or freezer setpoint from the card (a number, or a select of temperatures), one chip per open door on a fridge-freezer with several doors, and a *Too warm* alert when a compartment goes above a threshold (`temperature_alert`, `freezer_temperature_alert`)
 - Door state, salt and rinse aid alerts, washer i-Dos fill level alerts, coffee machine bean container, water tank, drip tray, descaling and cleaning alerts, and alerts of your own (`alerts`)
 - Entities of your own: chips for other sensors (`sensors`), a *Commands* section with drop-downs, switches, buttons and scripts (`commands`), and the power or energy of a smart plug in place of the appliance's (`entities.watts`, `entities.energy`)
 - A reminder chip when a program has finished and the door hasn't been opened since ("Finished 25 minutes ago, door still closed")
@@ -69,7 +69,7 @@ Pick the appliance: the card works out its type and its brand, and finds all its
 | <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/images/home_connect.png" alt="" width="16"> [Home Connect Local](https://github.com/chris-mc1/homeconnect_local_hass) (custom, local network, no cloud) — Bosch, Siemens, Neff, Gaggenau, Constructa | Same appliances as Home Connect, type read from the device model | Status, progress, time left, program picker with its options, **Start**, **Pause / Resume**, **Stop**, power, door (binary sensor), salt and rinse aid levels, coffee machine tanks, fridge super modes, lights |
 | <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/logos/miele.svg" alt="" width="16"> [Miele](https://www.home-assistant.io/integrations/miele/) (built in) | Washing machines, tumble dryers, washer-dryers, dishwashers, ovens (steam and combi included), microwaves, hobs, coffee machines, cooker hoods, fridges, freezers, wine cabinets | Status and program phase, program, progress and finish time from the elapsed and remaining times, **Start**, **Pause**, **Stop**, power, door, zone temperatures, super cooling and super freezing |
 | <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/images/smartthings.png" alt="" width="16"> [SmartThings](https://www.home-assistant.io/integrations/smartthings/) (built in) — Samsung | Washing machines, tumble dryers, washer-dryers, dishwashers, ovens, cooker hoods, fridges, freezers | Machine and job state, progress, finish time, **Start / Pause / Resume / Stop** through the operating state, dishwasher course picker, door, temperatures, rapid cooling and freezing |
-| <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/images/localthings.png" alt="" width="16"> [LocalThings](https://github.com/mbillow/localthings) (custom, local network, no cloud) — Samsung | Washing machines, tumble dryers, dishwashers, ovens and ranges, type read from the device name | Machine state and step (oven cavity state, laundry progress), progress, finish time, cycle or oven mode picker, **Start / Pause / Resume / Stop** buttons, remote control, power, door, oven temperatures |
+| <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/images/localthings.png" alt="" width="16"> [LocalThings](https://github.com/mbillow/localthings) (custom, local network, no cloud) — Samsung | Washing machines, tumble dryers, dishwashers, ovens and ranges, fridges, type read from the device name or the entities | Machine state and step (oven cavity state, laundry progress), progress, finish time, cycle or oven mode picker, **Start / Pause / Resume / Stop** buttons, remote control, power, door, oven temperatures; fridge and freezer temperatures with their setpoints (− / + on a setpoint given as a number or as a list of values), one chip per open door, rapid fridge |
 | <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/logos/lg.svg" alt="" width="16"> [LG ThinQ](https://www.home-assistant.io/integrations/lg_thinq/) (built in) — LG | Washing machines, tumble dryers, WashTower and WashCombo, dishwashers, ovens, microwaves, hobs, cooker hoods, fridges, wine cabinets, Styler | Current state and step, progress and finish time, **Start** and **Stop** through the operation mode, power, remote start, door, temperatures, express modes |
 | <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/logos/whirlpool.svg" alt="" width="16"> [Whirlpool](https://www.home-assistant.io/integrations/whirlpool/) (built in) — Whirlpool, Maytag, KitchenAid, Consul | Washing machines, tumble dryers, ovens, fridges | Washer and dryer state, finish time and door; oven state, temperature and **Stop** (set `brand` for a Maytag, KitchenAid or Consul: the integration doesn't say) |
 | <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/images/liebherr.png" alt="" width="16"> [Liebherr](https://www.home-assistant.io/integrations/liebherr/) (built in) — Liebherr | Fridges, freezers, fridge-freezers | Temperature and setpoint of each zone, − / + on the setpoint, *Too warm* alert, SuperCool / SuperFrost (super mode animation), party and night mode, BioFresh-Plus, HydroBreeze and ice maker as settings (set `kind: freezer` for a freezer without SuperFrost) |
@@ -262,6 +262,16 @@ commands:
   - input_boolean.fridge_night_eco       # a pill: turns it on or off
   - entity: script.fridge_send_program   # a button: runs it (button and input_button are pressed)
     name: Send program
+```
+
+They can also be entities of the appliance the card leaves out — a fridge's water filter status, its filter reset button or its pitcher autofill switch:
+
+```yaml
+sensors:
+  - sensor.kitchen_fridge_filter_status
+commands:
+  - switch.kitchen_fridge_autofill_pitcher
+  - button.kitchen_fridge_reset_water_filter
 ```
 
 A sensor chip shows the entity's state with its unit (its `name` first when one is given) and opens the entity on a click; it shows on the mini card too. The *Commands* section sits under the program options, on the full card, whatever the appliance is doing.
