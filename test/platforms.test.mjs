@@ -722,6 +722,14 @@ test("LocalThings fridge: found by its entities, setpoint select with − / +, o
   await new Promise((r) => setTimeout(r));
   assert.deepEqual(plain(hass.calls[0]), ["select", "select_option", { entity_id: "select.fridge_cooler_temperature_setpoint", option: "4" }]);
   // The freezer door open: its own chip, by its name.
+  // An oven's temperature select stays a program option, never a temperature chip
+  const oven = device("localthings", { manufacturer: "Samsung", name: "Samsung Oven (NV7B)" }, [
+    ["sensor.oven_machine_state", "idle", {}, { translation_key: "machine_state" }],
+    ["select.oven_temperature_setpoint", "180", { options: ["160", "180", "200"] }, { translation_key: "oven_temperature_setpoint" }],
+  ]);
+  const ovenCard = render(oven).card;
+  assert.ok(ovenCard._r.ent.option_selects.includes("select.oven_temperature_setpoint"));
+  assert.ok(!ovenCard._r.ent.temps.includes("select.oven_temperature_setpoint"));
   const open = render({ ...ltFridge("off", "on"), config: hass.config }).html;
   assert.match(open, /Freezer door · Door open/);
   assert.doesNotMatch(open, /Cooler door · Door open/);

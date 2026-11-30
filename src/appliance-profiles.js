@@ -415,7 +415,9 @@ export function hcTempIds(hass, list) {
     .concat(pick('number', unit))
     .concat(list.filter(spSelect).map((e) => e.entity_id)).slice(0, 6);
 }
-export var HC_SETPOINT_SELECT = /temperature_setpoint$/;
+// Only a cold compartment's (LocalThings' cooler / freezer): an oven's or a washer's temperature select stays a program
+// option, and is never shown as a measured temperature.
+export var HC_SETPOINT_SELECT = /(cooler|fridge|freezer|refrigerator)_temperature_setpoint$/;
 
 // The doors of an appliance with several (a fridge-freezer's fridge and freezer doors): its door binary sensors, without
 // the one LocalThings adds for "any door open" when it also reports them one by one.
