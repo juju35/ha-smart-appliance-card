@@ -6,7 +6,7 @@
 // A custom element (ha-icon, ha-card…) may set attributes on itself (a style, a state): it only loses those the
 // previous render gave it (hcTplAttrs) and are no longer in this one.
 import { HC_CYCLE_ACTIVE, HC_CYCLE_HISTORY, HC_CYCLE_REFRESH, HC_DOOR_GRACE, HC_DOOR_HISTORY, HC_ERROR_TIMEOUT, HC_NO_POWER_OFF, HC_RETRYABLE, HC_RETRY_DELAY, hcCycleEnergy, hcDelay, hcErrText, hcEsc, hcLang, hcLocale, hcNoPowerOff, hcSince, hcT } from "./i18n-helpers.js";
-import { HC_ALERT_ON, HC_ALL_ROLES, HC_ART, HC_ART_OPEN, HC_BRAND_LOGOS, HC_CMD_PRESS, HC_CMD_SELECTS, HC_CMD_TOGGLES, HC_COLD, HC_CUSTOM_ALERT_ON, HC_FREEZER_WORDS, HC_HOT, HC_OPERATION_OPTIONS, HC_PROFILES, HC_PX, HC_STATE_COLORS, HC_TOO_WARM, hcBrand, hcChip, hcCustomAlerts, hcDeviceRoles, hcFindDevice, hcFocusKey, hcHumanize, hcKindOf, hcMinutes, hcNormState, hcOwnEntities, hcPicture, hcRows, hcTempPairs } from "./appliance-profiles.js";
+import { HC_ALERT_ON, HC_ALL_ROLES, HC_ART, HC_ART_OPEN, HC_BRAND_LOGOS, HC_CLOUD_FINISH_IN, HC_CMD_PRESS, HC_CMD_SELECTS, HC_CMD_TOGGLES, HC_COLD, HC_CUSTOM_ALERT_ON, HC_FREEZER_WORDS, HC_HOT, HC_OPERATION_OPTIONS, HC_PROFILES, HC_PX, HC_STATE_COLORS, HC_TOO_WARM, hcBrand, hcChip, hcCustomAlerts, hcDeviceRoles, hcFindDevice, hcFocusKey, hcHumanize, hcKindOf, hcMinutes, hcNormState, hcOwnEntities, hcPicture, hcRows, hcTempPairs } from "./appliance-profiles.js";
 import { HC_BANNER_DROP, HC_BANNER_STYLE, HC_ICON_COLORS, HC_LAUNDRY, HC_SCENES, PILL_GAP_PX, PILL_GROUND_PX, hcIsNight } from "./illustrated-header.js";
 
 export var hcUid = 0;
@@ -633,7 +633,7 @@ export class HomeConnectBaseCard extends HTMLElement {
       var dAt = dSecs > 0 ? (dSince > 0 ? dSince : Date.now()) + dSecs * 1000 : null;
       if (dAt != null && dAt > Date.now()) {
         if (!/finish/.test(this._hass.entities?.[ent.delay]?.translation_key || ent.delay)) startAt = new Date(dAt);
-        else if (!finish) { finish = new Date(dAt); waitEnd = true; }
+        else if (!finish && HC_CLOUD_FINISH_IN) { finish = new Date(dAt); waitEnd = true; }
       }
     }
     if (!finish && running && left != null && left > 0) finish = new Date((startAt ? startAt.getTime() : Date.now()) + left * 60000);
@@ -1065,6 +1065,7 @@ export class HomeConnectBaseCard extends HTMLElement {
     var finishMode = /finish/.test(this._hass.entities?.[id]?.translation_key || id);
     // "Finish in" counts from the start to the end: without the program's length, the delay alone would end it then.
     if (finishMode && !(base > 0)) return null;
+    if (finishMode && cloud && !HC_CLOUD_FINISH_IN) return null;
     var length = finishMode ? base : 0;
     var max = s.attributes.max != null ? Number(s.attributes.max) * unit : 86400;
     // Whole minutes, rounded up: a time chosen stays chosen until it has come.
