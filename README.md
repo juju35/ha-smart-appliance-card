@@ -48,7 +48,7 @@ Pick the appliance: the card works out its type and its brand, and finds all its
 - Status with colour, progress bar, finish time and time left, the program step when the integration reports it (spinning, drying…)
 - Program picker and **Start** (when remote start is enabled), **Pause / Resume**, **Stop** with a confirmation tap, whatever the integration offers
 - Program options before starting, and the settings of appliances without programs (super modes, fan stage…)
-- A delayed start before starting (Home Connect Local): *Starts at* [−] **Now** [+], moved by half hours, the end in the tooltip on a washer or dryer; **Start** then waits for it
+- A delayed start before starting (Home Connect and Home Connect Local): *Starts at* [−] **Now** [+], moved by half hours, the end in the tooltip on a washer or dryer; **Start** then waits for it (with Home Connect, remote start must be allowed on the appliance)
 - Temperatures of fridges, freezers and wine cabinets (each compartment's temperature with its setpoint, *6 °C → 4 °C*), and of ovens while cooking
 - − / + buttons to change a fridge or freezer setpoint from the card (a number, or a select of temperatures), one chip per open door on a fridge-freezer with several doors, and a *Too warm* alert when a compartment goes above a threshold (`temperature_alert`, `freezer_temperature_alert`)
 - Door state, salt and rinse aid alerts, washer i-Dos fill level alerts, coffee machine bean container, water tank, drip tray, descaling and cleaning alerts, and alerts of your own (`alerts`)

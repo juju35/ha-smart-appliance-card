@@ -72,6 +72,9 @@ HC_ROLES.clean = { domain: 'sensor', keys: ['device_should_be_cleaned'] };
 // Washers with i-Dos: one event per detergent container, `present` while it runs low.
 HC_ROLES.idos_1 = { domain: 'sensor', keys: ['poor_i_dos_1_fill_level'] };
 HC_ROLES.idos_2 = { domain: 'sensor', keys: ['poor_i_dos_2_fill_level'] };
+// The delay to send with the start (#127): "start in" (dishwashers, ovens: 0 before a start) or "finish in" (washers,
+// dryers: the program's length before a start), in seconds. Washers and dryers only have it while remote start is allowed.
+HC_ROLES.delay = { domain: 'number', keys: ['start_in_relative', 'finish_in_relative'] };
 
 // Roles found the same way whatever the integration: the hood fan and its lights, the super modes of cold
 // appliances (and anything else that shows the appliance at work without a program).

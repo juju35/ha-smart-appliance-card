@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.16.0 - 2026-12-01
+
+### Features
+- **Delayed start with the core Home Connect integration** ([#127](https://github.com/juju35/ha-smart-appliance-card/issues/127), thanks @mtheli): the *Starts at* [−] **Now** [+] row now shows for `home_connect` too, from its *start in* number (dishwashers, ovens) or *finish in* number (washers, dryers: the delay plus the program's length), while remote start is allowed. **Start** sends the delay with the start through `home_connect.start_selected_program`, which keeps the options set on the selected program; without a choice, Start works as before.
+- While a Home Connect appliance waits for its delayed start, the card shows when it starts (dishwashers, ovens) or when it ends (washers, dryers) from that number, instead of a bar at 0 %.
+
 ## 2.15.0 - 2026-11-30
 
 ### Features
