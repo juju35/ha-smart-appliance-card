@@ -768,7 +768,8 @@ export class HomeConnectBaseCard extends HTMLElement {
     if (running) this._delayAt = null;
     var ab = c.show_controls && online && powerOn ? this._actionButtons(ent, state, running, false) : null;
     // Not while remote start is off: Start is disabled then.
-    var delayHtml = ab && ab.remoteOk && !running ? this._delayHtml(ent) : '';
+    // And only beside a Start button: without one (no active program select, no selected program) it would start nothing.
+    var delayHtml = ab && ab.remoteOk && !running && this._cmd('start') ? this._delayHtml(ent) : '';
     if (delayHtml) this._ticking = true;
     if (ab) {
       var btns = ab.btns;
@@ -832,7 +833,7 @@ export class HomeConnectBaseCard extends HTMLElement {
     if (this._compact()) {
       this._rows = hcRows(HC_PX.miniBase + (this._error ? HC_PX.error : 0));
       hcMorph(this.shadowRoot, this._miniHtml({ c, ent, name, color, state, statusText, running, online, powerOn, progress,
-        finish, startAt, progLabel, chips: chips.filter((x) => x.indexOf('chip warn') >= 0 || x.indexOf('chip extra') >= 0 || !online), art, logo, powerBtn,
+        finish, startAt, waitEnd, progLabel, chips: chips.filter((x) => x.indexOf('chip warn') >= 0 || x.indexOf('chip extra') >= 0 || !online), art, logo, powerBtn,
         banner: this._illustrated ? banner() : '' }));
       return;
     }

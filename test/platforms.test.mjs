@@ -300,6 +300,13 @@ test("Home Connect (core): the delay before a start, sent with start_selected_pr
   const noNumber = hcCloud("washer", "ready", "8400");
   delete noNumber.states["number.wm_finish_in_relative"];
   assert.doesNotMatch(render(noNumber).html, /stepper delay/);
+  // No Start button (no active program select): no delay row either.
+  const noStart = hcCloud("dishwasher");
+  delete noStart.states["select.dw_active_program"];
+  delete noStart.entities["select.dw_active_program"];
+  const ns = render(noStart).html;
+  assert.doesNotMatch(ns, /data-action="start"/);
+  assert.doesNotMatch(ns, /stepper delay/);
 });
 
 test("Home Connect (core): a delayed start shows when it starts from its delay number, not 0 % (#127)", () => {
@@ -316,6 +323,10 @@ test("Home Connect (core): a delayed start shows when it starts from its delay n
   const w = render(wm).html;
   assert.doesNotMatch(w, /<small> %<\/small>/);
   assert.match(w, /data-tick="ends">Ends at /);
+  // The mini card too: when it ends, no bar at 0 %.
+  const m = render(hcCloud("washer", "delayedstart", "14400"), {}, SmartApplianceMiniCard).html;
+  assert.doesNotMatch(m, /class="mbar"/);
+  assert.match(m, /data-tick="ends">Ends at /);
 });
 
 test("Home Connect Local: ready shows the program picker and options, Start presses its button", async () => {
