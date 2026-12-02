@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.17.0 - 2026-12-02
+
+### Features
+- **Delayed start for Home Connect washers and dryers** ([#133](https://github.com/juju35/ha-smart-appliance-card/issues/133), thanks @mtheli for the values from a real wash): the *Starts at* [−] **Now** [+] row now shows for them too with the core `home_connect` integration, from their *finish in* number, which holds the program's length while the appliance is ready. **Start** sends the wait plus that length (`b_s_h_common_option_finish_in_relative`, in whole minutes) through `home_connect.start_selected_program`. While it waits, the card and the mini card show when the program ends — what the washer keeps to — from that number, which counts down every minute. The row is left out once a program has run (the number keeps the old delay until the appliance is switched off and on).
+
 ## 2.16.0 - 2026-12-01
 
 ### Features

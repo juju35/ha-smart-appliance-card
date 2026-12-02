@@ -280,12 +280,17 @@ test("Home Connect (core): the delay before a start, sent with start_selected_pr
   await d.card._start();
   assert.deepEqual(plain(dw.calls[1]), ["home_connect", "start_selected_program",
     { device_id: "a1", b_s_h_common_option_start_in_relative: wait }]);
-  // Washers and dryers ("finish in") are left out until confirmed on a real appliance: no row, Start as before.
-  const wm = hcCloud("washer", "ready", "8400");
+  // A washer ("finish in", #133): the program's length while ready, Start sends the wait plus that length, in whole minutes.
+  const wm = hcCloud("washer", "ready", "3900");
   const w = render(wm);
-  assert.doesNotMatch(w.html, /stepper delay/);
+  assert.match(w.html, /class="stepper delay"/);
+  w.card._stepDelay(1);
+  const wWait = Math.ceil((w.card._delayAt - Date.now()) / 60000) * 60;
   await w.card._start();
-  assert.deepEqual(plain(wm.calls[0]).slice(0, 2), ["select", "select_option"]);
+  assert.deepEqual(plain(wm.calls[0]), ["home_connect", "start_selected_program",
+    { device_id: "a1", b_s_h_common_option_finish_in_relative: wWait + 3900 }]);
+  // After a program the number keeps the old delay until the washer is switched off and on: no row while finished.
+  assert.doesNotMatch(render(hcCloud("washer", "finished", "4560")).html, /stepper delay/);
   // No start_selected_program (older Home Assistant), remote start off or no delay number: no row.
   const old = hcCloud("dishwasher");
   old.services = {};
@@ -324,9 +329,18 @@ test("Home Connect (core): a delayed start shows when it starts from its delay n
   const m = render(dw, {}, SmartApplianceMiniCard).html;
   assert.doesNotMatch(m, /class="mbar"/);
   assert.ok(m.includes(`data-tick="start">Starts at ${clock(set + 3600000)}`));
-  // A washer set by its end is left as before (its "finish in" is not used yet): no end made up from the number.
-  const w = render(hcCloud("washer", "delayedstart", "14400")).html;
-  assert.doesNotMatch(w, /data-tick="ends"/);
+  // A washer set by its end (#133): its "finish in" counts down to the end while it waits — when it ends, no bar at 0 %.
+  const wm = hcCloud("washer", "delayedstart", "5580");
+  const wSet = Date.now() - 30000;
+  wm.states["number.wm_finish_in_relative"].last_changed = new Date(wSet).toISOString();
+  const w = render(wm).html;
+  assert.doesNotMatch(w, /<small> %<\/small>/);
+  assert.ok(w.includes(`data-tick="ends">Ends at ${clock(wSet + 5580000)}`), "ends when its countdown does");
+  assert.doesNotMatch(w, /stepper delay/);
+  // Running, the number stays at the old delay: the card does not read an end from it.
+  const run = hcCloud("washer", "run", "4560");
+  run.states["number.wm_finish_in_relative"].last_changed = new Date(Date.now() - 3600000).toISOString();
+  assert.doesNotMatch(render(run).html, /data-tick="ends">Ends at/);
 });
 
 test("Home Connect Local: ready shows the program picker and options, Start presses its button", async () => {
