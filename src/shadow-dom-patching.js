@@ -629,10 +629,15 @@ export class HomeConnectBaseCard extends HTMLElement {
     var waitEnd = false;
     if (!startAt && state === 'delayedstart' && r.platform === 'home_connect' && this._avail(ent.delay)) {
       var ds = this._st(ent.delay), dSecs = Number(ds.state) * ({ s: 1, min: 60, h: 3600 }[ds.attributes.unit_of_measurement] || 1);
-      var dSince = Math.max(Date.parse(ds.last_changed) || 0, Date.parse(this._st(ent.operation_state)?.last_changed) || 0);
-      var dAt = dSecs > 0 ? (dSince > 0 ? dSince : Date.now()) + dSecs * 1000 : null;
+      var dChanged = Date.parse(ds.last_changed) || 0, opChanged = Date.parse(this._st(ent.operation_state)?.last_changed) || 0;
+      var dFinish = /finish/.test(this._hass.entities?.[ent.delay]?.translation_key || ent.delay);
+      // "Finish in" counts down every minute while it waits (#133): from its own last change, and only once it changed
+      // after the appliance went into delayed start (until then it may still hold the program's length).
+      var dFresh = !dFinish || (dChanged >= opChanged - 1000 && Date.now() - dChanged < 120000);
+      var dSince = dFinish ? dChanged : Math.max(dChanged, opChanged);
+      var dAt = dSecs > 0 && dFresh ? (dSince > 0 ? dSince : Date.now()) + dSecs * 1000 : null;
       if (dAt != null && dAt > Date.now()) {
-        if (!/finish/.test(this._hass.entities?.[ent.delay]?.translation_key || ent.delay)) startAt = new Date(dAt);
+        if (!dFinish) startAt = new Date(dAt);
         else if (!finish) { finish = new Date(dAt); waitEnd = true; }
       }
     }
@@ -1072,12 +1077,13 @@ export class HomeConnectBaseCard extends HTMLElement {
     var max = s.attributes.max != null ? Number(s.attributes.max) * unit : 86400;
     // Whole minutes, rounded up: a time chosen stays chosen until it has come.
     var wait = this._delayAt != null ? Math.ceil((this._delayAt - now) / 60000) * 60 : 0;
-    var startAt = this._delayAt != null ? this._delayAt : now, endAt = startAt + length * 1000;
+    var secs = wait + length, step = Number(s.attributes.step) * unit;
+    // Home Connect takes the delay in its number's steps (washers, dryers: whole minutes); the times shown are the ones
+    // sent, rounded up the same way.
+    if (cloud && step > 1) secs = Math.ceil(secs / step) * step;
+    var startAt = wait >= 60 ? now + (secs - length) * 1000 : now, endAt = startAt + length * 1000;
     var title = wait >= 60 ? this._t('starts_in').replace('{t}', this._until(new Date(startAt))) : '';
     if (finishMode) title = `${title ? `${title} · ` : ''}${this._t('ends_at')} ${this._clock(new Date(endAt))}`;
-    var secs = wait + length, step = Number(s.attributes.step) * unit;
-    // Home Connect takes the delay in its number's steps (washers, dryers: whole minutes).
-    if (cloud && step > 1) secs = Math.ceil(secs / step) * step;
     return { id, finishMode, wait, length, maxWait: Math.max(0, max - length), secs, chosen: wait >= 60,
       label: this._t('starts_at'), title, value: wait < 60 ? this._t('delay_now') : this._clock(new Date(startAt)) };
   }
