@@ -637,14 +637,14 @@ export class HomeConnectBaseCard extends HTMLElement {
       var dFresh = !dFinish || dChanged >= opChanged - 1000;
       var dSince = dFinish ? dChanged : Math.max(dChanged, opChanged);
       var dAt = dSecs > 0 && dFresh ? (dSince > 0 ? dSince : Date.now()) + dSecs * 1000 : null;
-      if (dFinish) waitEnd = true;
-      if (dAt != null && dAt > Date.now()) {
-        if (!dFinish) startAt = new Date(dAt);
-        // The number rather than a finish time sensor, which may still give the program's length from now (#133).
-        else finish = new Date(dAt);
-      }
+      // The number rather than a finish time sensor or the time left, which may still give the program's length from
+      // now (#133): no end at all until the number gives one.
+      if (dFinish) {
+        waitEnd = true;
+        finish = dAt != null && dAt > Date.now() ? new Date(dAt) : null;
+      } else if (dAt != null && dAt > Date.now()) startAt = new Date(dAt);
     }
-    if (!finish && running && left != null && left > 0) finish = new Date((startAt ? startAt.getTime() : Date.now()) + left * 60000);
+    if (!finish && !waitEnd && running && left != null && left > 0) finish = new Date((startAt ? startAt.getTime() : Date.now()) + left * 60000);
     var clockProgress = false;
     if (progress == null && running) {
       if (left != null && elapsed != null && left + elapsed > 0) progress = (100 * elapsed) / (left + elapsed);
@@ -1099,7 +1099,7 @@ export class HomeConnectBaseCard extends HTMLElement {
     var d = this._delayInfo();
     if (!d) return '';
     var btn = (dir, icon, key) => {
-      var off = this._starting || (dir < 0 ? !d.chosen : d.wait >= d.maxWait);
+      var off = this._starting || (dir < 0 ? !d.chosen : d.wait >= Math.floor(d.maxWait / 60) * 60);
       return `<button class="sb" data-step="${hcEsc(d.id)}" data-delay="1" data-dir="${dir}" title="${hcEsc(this._t(key))}" aria-label="${hcEsc(this._t(key))}"${off ? ' disabled' : ''}><ha-icon icon="${icon}"></ha-icon></button>`;
     };
     return `<div class="stepper delay"><ha-icon class="di" icon="mdi:timer-play-outline"></ha-icon><span class="sl">${hcEsc(d.label)}</span>` +

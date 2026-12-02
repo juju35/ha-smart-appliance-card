@@ -4,11 +4,11 @@
 
 ### Features
 - **Delayed start for Home Connect washers and dryers** ([#133](https://github.com/juju35/ha-smart-appliance-card/issues/133), thanks @mtheli for the values from a real wash): the *Starts at* [−] **Now** [+] row now shows for them too with the core `home_connect` integration, from their *finish in* number, which holds the program's length while the appliance is ready. **Start** sends the wait plus that length (`b_s_h_common_option_finish_in_relative`) through `home_connect.start_selected_program`, rounded up to the number's step and never above its maximum; the start and end shown are the ones sent. Measured on a washer; dryers use the same number and are expected to behave the same.
-- While it waits, the card and the mini card show when the program ends — what the washer keeps to — from that number, which counts down every minute: its last change plus its value, both from Home Assistant's clock. Until it has counted once after the appliance went into delayed start (it may still hold the program's length), they show the wait without an end, never a bar at 0 %. The number wins over a finish time sensor that still gives the program's length from now.
+- While it waits, the card and the mini card show when the program ends — what the washer keeps to — from that number, which counts down every minute: its last change plus its value, both from Home Assistant's clock. Until the number has changed with or after the switch to delayed start (it may still hold the program's length), they show the wait without an end — never a bar at 0 %, nor an end from a finish time sensor or the time left, which may still give the program's length from now.
 - The row is left out once a program has run: the number then keeps the old delay until the appliance is switched off and on.
 
 ### Fixes
-- Delayed start capped by the longest delay: the start time chosen sits on a whole minute, so the time shown no longer moves from one minute to the next.
+- Delayed start capped by the longest delay: the start time chosen sits on a whole minute, so the time shown no longer moves from one minute to the next; **+** is off at the last whole minute, and the delay sent never exceeds the number's maximum.
 
 ## 2.16.0 - 2026-12-01
 
