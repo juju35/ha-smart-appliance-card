@@ -318,7 +318,7 @@ test("Home Connect (core): the delay before a start, sent with start_selected_pr
   for (let i = 0; i < 6; i++) cp.card._stepDelay(1);
   const cInfo = cp.card._delayInfo();
   assert.ok(cInfo.secs <= 7200, `${cInfo.secs} within the maximum`);
-  assert.match(render(capped).html.replace(/\n/g, ""), /class="stepper delay"/);
+  assert.match(cp.card._delayHtml(), /data-dir="1"[^>]*disabled/, "+ off at the maximum");
   // Capped by the longest delay, the start sits on a whole minute: the time shown does not move from one minute to the next.
   assert.equal(cp.card._delayAt % 60000, 0);
   // A longest delay that is not whole minutes (a dishwasher's number in seconds): + stops at the last whole minute.
@@ -327,7 +327,18 @@ test("Home Connect (core): the delay before a start, sent with start_selected_pr
   const od = render(odd);
   for (let i = 0; i < 4; i++) od.card._stepDelay(1);
   const plusOff = (html) => /data-dir="1"[^>]*disabled/.test(html);
-  assert.ok(plusOff(render(odd).html.replace(/\n/g, "")) || plusOff(od.card._delayHtml()), "+ disabled at the capped minute");
+  assert.ok(plusOff(od.card._delayHtml()), "+ disabled at the capped minute");
+  // Back to ready after a cancelled delayed start: the number changed before (the old countdown), no row
+  const cancelled = hcCloud("washer", "ready", "5000");
+  cancelled.states["number.wm_finish_in_relative"].last_changed = new Date(Date.now() - 120000).toISOString();
+  cancelled.states["sensor.wm_operation_state"].last_changed = new Date(Date.now() - 30000).toISOString();
+  assert.doesNotMatch(render(cancelled).html, /stepper delay/);
+  // The program's length set again (a program chosen, switched off and on): the row is back
+  cancelled.states["number.wm_finish_in_relative"].last_changed = new Date(Date.now() - 10000).toISOString();
+  assert.match(render(cancelled).html, /stepper delay/);
+  // Both restored at a restart of Home Assistant, the number a few seconds first: still offered
+  cancelled.states["number.wm_finish_in_relative"].last_changed = new Date(Date.now() - 33000).toISOString();
+  assert.match(render(cancelled).html, /stepper delay/);
   // After a program the number keeps the old delay until the washer is switched off and on: no row while finished.
   assert.doesNotMatch(render(hcCloud("washer", "finished", "4560")).html, /stepper delay/);
   // No start_selected_program (older Home Assistant), remote start off or no delay number: no row.
@@ -417,6 +428,14 @@ test("Home Connect (core): a delayed start shows when it starts from its delay n
   const wmini = render(wm, {}, SmartApplianceMiniCard).html;
   assert.doesNotMatch(wmini, /class="mbar"/);
   assert.ok(wmini.includes(`Ends at ${clock(wSet + 5580000)}`));
+  // The number gone while it waits (remote start switched off): the wait, no end from the finish time sensor, no bar
+  const gone = hcCloud("washer", "delayedstart", "5580");
+  gone.states["number.wm_finish_in_relative"] = { ...gone.states["number.wm_finish_in_relative"], state: "unavailable" };
+  gone.states["sensor.wm_program_finish_time"] = st(new Date(Date.now() + 3900000).toISOString(), { device_class: "timestamp" });
+  const gh = render(gone).html;
+  assert.doesNotMatch(gh, /Ends at/);
+  assert.doesNotMatch(gh, /<small> %<\/small>/);
+  assert.doesNotMatch(render(gone, {}, SmartApplianceMiniCard).html, /class="mbar"/);
   // Running, the number stays at the old delay: the end is the finish time sensor's, not one read from the number.
   const run = hcCloud("washer", "run", "4560");
   run.states["number.wm_finish_in_relative"].last_changed = new Date(Date.now() - 3600000).toISOString();

@@ -627,10 +627,16 @@ export class HomeConnectBaseCard extends HTMLElement {
     // in" counted from when it was set (when the number last changed or, the same delay sent again leaving the number as
     // it was, when the appliance went into delayed start), or "finish in" (washers, dryers), when it ends.
     var waitEnd = false;
+    var dFinish = !!ent.delay && /finish/.test(this._hass.entities?.[ent.delay]?.translation_key || ent.delay);
+    // A washer or dryer whose number is gone while it waits (remote start switched off): still the wait, without an end
+    // (no finish time sensor or time left, which may give the program's length from now).
+    if (!startAt && state === 'delayedstart' && r.platform === 'home_connect' && dFinish && !this._avail(ent.delay)) {
+      waitEnd = true;
+      finish = null;
+    }
     if (!startAt && state === 'delayedstart' && r.platform === 'home_connect' && this._avail(ent.delay)) {
       var ds = this._st(ent.delay), dSecs = Number(ds.state) * ({ s: 1, min: 60, h: 3600 }[ds.attributes.unit_of_measurement] || 1);
       var dChanged = Date.parse(ds.last_changed) || 0, opChanged = Date.parse(this._st(ent.operation_state)?.last_changed) || 0;
-      var dFinish = /finish/.test(this._hass.entities?.[ent.delay]?.translation_key || ent.delay);
       // "Finish in" counts down every minute while it waits (#133): the end is its own last change plus its value (both
       // from Home Assistant's clock, whatever the browser's), once it changed after the appliance went into delayed start
       // — until then it may still hold the program's length. Without an end yet, the card still shows the wait, not a bar.
@@ -1076,6 +1082,13 @@ export class HomeConnectBaseCard extends HTMLElement {
     // Home Connect's "finish in" is the program's length only while ready (#133): after a program it keeps the old delay
     // until the appliance is switched off and on.
     if (finishMode && cloud && hcNormState(r.platform, this._val(r.ent.operation_state)) !== 'ready') return null;
+    // Back to ready without being switched off and on (a delayed start cancelled, a Stop), the number may still hold the
+    // old countdown: it is the program's length only once it changed with or after the appliance became ready (5 s for
+    // the order of the two at a restart of Home Assistant). Otherwise no row: a start with a wrong end is worse.
+    if (finishMode && cloud) {
+      var nChanged = Date.parse(s.last_changed) || 0, oChanged = Date.parse(this._st(r.ent.operation_state)?.last_changed) || 0;
+      if (nChanged < oChanged - 5000) return null;
+    }
     var length = finishMode ? base : 0;
     var max = s.attributes.max != null ? Number(s.attributes.max) * unit : 86400;
     var step = Number(s.attributes.step) * unit;
