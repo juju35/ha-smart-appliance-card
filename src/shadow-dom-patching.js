@@ -6,7 +6,7 @@
 // A custom element (ha-icon, ha-card…) may set attributes on itself (a style, a state): it only loses those the
 // previous render gave it (hcTplAttrs) and are no longer in this one.
 import { HC_CYCLE_ACTIVE, HC_CYCLE_HISTORY, HC_CYCLE_REFRESH, HC_DOOR_GRACE, HC_DOOR_HISTORY, HC_ERROR_TIMEOUT, HC_NO_POWER_OFF, HC_RETRYABLE, HC_RETRY_DELAY, hcCycleEnergy, hcDelay, hcErrText, hcEsc, hcLang, hcLocale, hcNoPowerOff, hcSince, hcT } from "./i18n-helpers.js";
-import { HC_ALERT_ON, HC_ALL_ROLES, HC_ART, HC_ART_OPEN, HC_BRAND_LOGOS, HC_CLOUD_FINISH_IN, HC_CMD_PRESS, HC_CMD_SELECTS, HC_CMD_TOGGLES, HC_COLD, HC_CUSTOM_ALERT_ON, HC_FREEZER_WORDS, HC_HOT, HC_OPERATION_OPTIONS, HC_PROFILES, HC_PX, HC_STATE_COLORS, HC_TOO_WARM, hcBrand, hcChip, hcCustomAlerts, hcDeviceRoles, hcFindDevice, hcFocusKey, hcHumanize, hcKindOf, hcMinutes, hcNormState, hcOwnEntities, hcPicture, hcRows, hcTempPairs } from "./appliance-profiles.js";
+import { HC_ALERT_ON, HC_ALL_ROLES, HC_ART, HC_ART_OPEN, HC_BRAND_LOGOS, HC_CMD_PRESS, HC_CMD_SELECTS, HC_CMD_TOGGLES, HC_COLD, HC_CUSTOM_ALERT_ON, HC_FREEZER_WORDS, HC_HOT, HC_OPERATION_OPTIONS, HC_PROFILES, HC_PX, HC_STATE_COLORS, HC_TOO_WARM, hcBrand, hcChip, hcCustomAlerts, hcDeviceRoles, hcFindDevice, hcFocusKey, hcHumanize, hcKindOf, hcMinutes, hcNormState, hcOwnEntities, hcPicture, hcRows, hcTempPairs } from "./appliance-profiles.js";
 import { HC_BANNER_DROP, HC_BANNER_STYLE, HC_ICON_COLORS, HC_LAUNDRY, HC_SCENES, PILL_GAP_PX, PILL_GROUND_PX, hcIsNight } from "./illustrated-header.js";
 
 export var hcUid = 0;
@@ -623,20 +623,34 @@ export class HomeConnectBaseCard extends HTMLElement {
         startAt = new Date(finish.getTime() - left * 60000);
       }
     }
-    // Home Connect (#127): while it waits, no finish time, only the delay sent with the start in its number — "start in"
-    // counted from when it was set, or "finish in" (washers, dryers), when it ends. Set when the number last changed or,
-    // the same delay sent again leaving the number as it was, when the appliance went into delayed start.
+    // Home Connect (#127, #133): while it waits, no finish time, only the delay sent with the start in its number — "start
+    // in" counted from when it was set (when the number last changed or, the same delay sent again leaving the number as
+    // it was, when the appliance went into delayed start), or "finish in" (washers, dryers), when it ends.
     var waitEnd = false;
+    var dFinish = !!ent.delay && /finish/.test(this._hass.entities?.[ent.delay]?.translation_key || ent.delay);
+    // A washer or dryer whose number is gone while it waits (remote start switched off): still the wait, without an end
+    // (no finish time sensor or time left, which may give the program's length from now).
+    if (!startAt && state === 'delayedstart' && r.platform === 'home_connect' && dFinish && !this._avail(ent.delay)) {
+      waitEnd = true;
+      finish = null;
+    }
     if (!startAt && state === 'delayedstart' && r.platform === 'home_connect' && this._avail(ent.delay)) {
       var ds = this._st(ent.delay), dSecs = Number(ds.state) * ({ s: 1, min: 60, h: 3600 }[ds.attributes.unit_of_measurement] || 1);
-      var dSince = Math.max(Date.parse(ds.last_changed) || 0, Date.parse(this._st(ent.operation_state)?.last_changed) || 0);
-      var dAt = dSecs > 0 ? (dSince > 0 ? dSince : Date.now()) + dSecs * 1000 : null;
-      if (dAt != null && dAt > Date.now()) {
-        if (!/finish/.test(this._hass.entities?.[ent.delay]?.translation_key || ent.delay)) startAt = new Date(dAt);
-        else if (!finish && HC_CLOUD_FINISH_IN) { finish = new Date(dAt); waitEnd = true; }
-      }
+      var dChanged = Date.parse(ds.last_changed) || 0, opChanged = Date.parse(this._st(ent.operation_state)?.last_changed) || 0;
+      // "Finish in" counts down every minute while it waits (#133): the end is its own last change plus its value (both
+      // from Home Assistant's clock, whatever the browser's), once it changed after the appliance went into delayed start
+      // — until then it may still hold the program's length. Without an end yet, the card still shows the wait, not a bar.
+      var dFresh = !dFinish || dChanged >= opChanged - 1000;
+      var dSince = dFinish ? dChanged : Math.max(dChanged, opChanged);
+      var dAt = dSecs > 0 && dFresh ? (dSince > 0 ? dSince : Date.now()) + dSecs * 1000 : null;
+      // The number rather than a finish time sensor or the time left, which may still give the program's length from
+      // now (#133): no end at all until the number gives one.
+      if (dFinish) {
+        waitEnd = true;
+        finish = dAt != null && dAt > Date.now() ? new Date(dAt) : null;
+      } else if (dAt != null && dAt > Date.now()) startAt = new Date(dAt);
     }
-    if (!finish && running && left != null && left > 0) finish = new Date((startAt ? startAt.getTime() : Date.now()) + left * 60000);
+    if (!finish && !waitEnd && running && left != null && left > 0) finish = new Date((startAt ? startAt.getTime() : Date.now()) + left * 60000);
     var clockProgress = false;
     if (progress == null && running) {
       if (left != null && elapsed != null && left + elapsed > 0) progress = (100 * elapsed) / (left + elapsed);
@@ -1065,17 +1079,31 @@ export class HomeConnectBaseCard extends HTMLElement {
     var finishMode = /finish/.test(this._hass.entities?.[id]?.translation_key || id);
     // "Finish in" counts from the start to the end: without the program's length, the delay alone would end it then.
     if (finishMode && !(base > 0)) return null;
-    if (finishMode && cloud && !HC_CLOUD_FINISH_IN) return null;
+    // Home Connect's "finish in" is the program's length only while ready (#133): after a program it keeps the old delay
+    // until the appliance is switched off and on.
+    if (finishMode && cloud && hcNormState(r.platform, this._val(r.ent.operation_state)) !== 'ready') return null;
+    // Back to ready without being switched off and on (a delayed start cancelled, a Stop), the number may still hold the
+    // old countdown: it is the program's length only once it changed with or after the appliance became ready (5 s for
+    // the order of the two at a restart of Home Assistant). Otherwise no row: a start with a wrong end is worse.
+    if (finishMode && cloud) {
+      var nChanged = Date.parse(s.last_changed) || 0, oChanged = Date.parse(this._st(r.ent.operation_state)?.last_changed) || 0;
+      if (nChanged < oChanged - 5000) return null;
+    }
     var length = finishMode ? base : 0;
     var max = s.attributes.max != null ? Number(s.attributes.max) * unit : 86400;
+    var step = Number(s.attributes.step) * unit;
+    // Home Connect takes the delay in its number's steps (washers, dryers: whole minutes), never above its maximum.
+    var stepped = cloud && step > 1;
+    if (stepped) max = Math.floor(max / step) * step;
     // Whole minutes, rounded up: a time chosen stays chosen until it has come.
     var wait = this._delayAt != null ? Math.ceil((this._delayAt - now) / 60000) * 60 : 0;
-    var startAt = this._delayAt != null ? this._delayAt : now, endAt = startAt + length * 1000;
+    var secs = wait + length;
+    // The times shown are the ones sent, rounded up to the step the same way.
+    if (stepped) secs = Math.min(Math.ceil(secs / step) * step, max);
+    else secs = Math.min(secs, max);
+    var startAt = wait >= 60 ? now + (secs - length) * 1000 : now, endAt = startAt + length * 1000;
     var title = wait >= 60 ? this._t('starts_in').replace('{t}', this._until(new Date(startAt))) : '';
     if (finishMode) title = `${title ? `${title} · ` : ''}${this._t('ends_at')} ${this._clock(new Date(endAt))}`;
-    var secs = wait + length, step = Number(s.attributes.step) * unit;
-    // Home Connect takes the delay in its number's steps (washers, dryers: whole minutes).
-    if (cloud && step > 1) secs = Math.ceil(secs / step) * step;
     return { id, finishMode, wait, length, maxWait: Math.max(0, max - length), secs, chosen: wait >= 60,
       label: this._t('starts_at'), title, value: wait < 60 ? this._t('delay_now') : this._clock(new Date(startAt)) };
   }
@@ -1084,7 +1112,7 @@ export class HomeConnectBaseCard extends HTMLElement {
     var d = this._delayInfo();
     if (!d) return '';
     var btn = (dir, icon, key) => {
-      var off = this._starting || (dir < 0 ? !d.chosen : d.wait >= d.maxWait);
+      var off = this._starting || (dir < 0 ? !d.chosen : d.wait >= Math.floor(d.maxWait / 60) * 60);
       return `<button class="sb" data-step="${hcEsc(d.id)}" data-delay="1" data-dir="${dir}" title="${hcEsc(this._t(key))}" aria-label="${hcEsc(this._t(key))}"${off ? ' disabled' : ''}><ha-icon icon="${icon}"></ha-icon></button>`;
     };
     return `<div class="stepper delay"><ha-icon class="di" icon="mdi:timer-play-outline"></ha-icon><span class="sl">${hcEsc(d.label)}</span>` +
@@ -1100,7 +1128,8 @@ export class HomeConnectBaseCard extends HTMLElement {
     var next = dir > 0 ? Math.floor(start / half) * half + half : Math.ceil(start / half) * half - half;
     // Less than a minute before a half hour, + goes to the next one rather than staying on "Now".
     if (dir > 0 && next - now < 60000) next += half;
-    next = Math.min(next, now + d.maxWait * 1000);
+    // At most the longest delay, on a whole minute so that the time shown does not move from one minute to the next.
+    next = Math.min(next, Math.floor((now + d.maxWait * 1000) / 60000) * 60000);
     this._delayAt = next - now >= 60000 ? next : null;
     this._sig = null;
     this._update();

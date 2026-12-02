@@ -266,6 +266,8 @@ const hcCloud = (kind, op = "ready", delay = "0") => {
   return hass;
 };
 
+const clockOf = (ms) => new Date(ms).toLocaleTimeString("en", { hour: "2-digit", minute: "2-digit" });
+
 test("Home Connect (core): the delay before a start, sent with start_selected_program (#127)", async () => {
   // Dishwasher, start in at 0: Now, then + and Start sends the delay in seconds.
   const dw = hcCloud("dishwasher");
@@ -280,12 +282,65 @@ test("Home Connect (core): the delay before a start, sent with start_selected_pr
   await d.card._start();
   assert.deepEqual(plain(dw.calls[1]), ["home_connect", "start_selected_program",
     { device_id: "a1", b_s_h_common_option_start_in_relative: wait }]);
-  // Washers and dryers ("finish in") are left out until confirmed on a real appliance: no row, Start as before.
-  const wm = hcCloud("washer", "ready", "8400");
+  // A washer ("finish in", #133): the program's length while ready, Start sends the wait plus that length, in whole minutes.
+  const wm = hcCloud("washer", "ready", "3900");
   const w = render(wm);
-  assert.doesNotMatch(w.html, /stepper delay/);
+  assert.match(w.html, /class="stepper delay"/);
+  w.card._stepDelay(1);
+  // The time shown is the half hour chosen, the end in the tooltip that start plus the program's length.
+  const wInfo = w.card._delayInfo();
+  assert.equal(wInfo.value, clockOf(w.card._delayAt));
+  assert.ok(wInfo.title.endsWith(clockOf(w.card._delayAt + 3900000)), wInfo.title);
+  assert.equal(wInfo.secs % 60, 0);
   await w.card._start();
-  assert.deepEqual(plain(wm.calls[0]).slice(0, 2), ["select", "select_option"]);
+  const sent = plain(wm.calls[0]);
+  assert.deepEqual(sent.slice(0, 2), ["home_connect", "start_selected_program"]);
+  // wait + length, as worked out just before (a minute later at most, if one ticked over in between)
+  assert.ok([wInfo.secs, wInfo.secs - 60].includes(sent[2].b_s_h_common_option_finish_in_relative));
+  assert.equal(sent[2].device_id, "a1");
+  // A number in half-hour steps: the end shown is the one sent, rounded up to the step.
+  const coarse = hcCloud("washer", "ready", "3900");
+  coarse.states["number.wm_finish_in_relative"].attributes.step = 1800;
+  const cc = render(coarse);
+  cc.card._stepDelay(1);
+  const info = cc.card._delayInfo();
+  assert.ok(info.secs >= info.wait + info.length && info.secs - (info.wait + info.length) < 1800, "rounded up to the step");
+  assert.equal(info.secs % 1800, 0);
+  // The start shown and the end in the tooltip are the ones sent: the end is the start plus the program's length.
+  const shownStart = Date.now() + (info.secs - info.length) * 1000;
+  assert.ok([clockOf(shownStart), clockOf(shownStart - 60000)].includes(info.value), info.value);
+  assert.ok(info.title.endsWith(clockOf(shownStart + 3900000)) || info.title.endsWith(clockOf(shownStart + 3840000)), info.title);
+  // Never above the number's maximum, once rounded: + stops before it.
+  const capped = hcCloud("washer", "ready", "3900");
+  capped.states["number.wm_finish_in_relative"].attributes.step = 1800;
+  capped.states["number.wm_finish_in_relative"].attributes.max = 8000;
+  const cp = render(capped);
+  for (let i = 0; i < 6; i++) cp.card._stepDelay(1);
+  const cInfo = cp.card._delayInfo();
+  assert.ok(cInfo.secs <= 7200, `${cInfo.secs} within the maximum`);
+  assert.match(cp.card._delayHtml(), /data-dir="1"[^>]*disabled/, "+ off at the maximum");
+  // Capped by the longest delay, the start sits on a whole minute: the time shown does not move from one minute to the next.
+  assert.equal(cp.card._delayAt % 60000, 0);
+  // A longest delay that is not whole minutes (a dishwasher's number in seconds): + stops at the last whole minute.
+  const odd = hcCloud("dishwasher", "ready", "0");
+  odd.states["number.dw_start_in_relative"].attributes.max = 3630;
+  const od = render(odd);
+  for (let i = 0; i < 4; i++) od.card._stepDelay(1);
+  const plusOff = (html) => /data-dir="1"[^>]*disabled/.test(html);
+  assert.ok(plusOff(od.card._delayHtml()), "+ disabled at the capped minute");
+  // Back to ready after a cancelled delayed start: the number changed before (the old countdown), no row
+  const cancelled = hcCloud("washer", "ready", "5000");
+  cancelled.states["number.wm_finish_in_relative"].last_changed = new Date(Date.now() - 120000).toISOString();
+  cancelled.states["sensor.wm_operation_state"].last_changed = new Date(Date.now() - 30000).toISOString();
+  assert.doesNotMatch(render(cancelled).html, /stepper delay/);
+  // The program's length set again (a program chosen, switched off and on): the row is back
+  cancelled.states["number.wm_finish_in_relative"].last_changed = new Date(Date.now() - 10000).toISOString();
+  assert.match(render(cancelled).html, /stepper delay/);
+  // Both restored at a restart of Home Assistant, the number a few seconds first: still offered
+  cancelled.states["number.wm_finish_in_relative"].last_changed = new Date(Date.now() - 33000).toISOString();
+  assert.match(render(cancelled).html, /stepper delay/);
+  // After a program the number keeps the old delay until the washer is switched off and on: no row while finished.
+  assert.doesNotMatch(render(hcCloud("washer", "finished", "4560")).html, /stepper delay/);
   // No start_selected_program (older Home Assistant), remote start off or no delay number: no row.
   const old = hcCloud("dishwasher");
   old.services = {};
@@ -324,9 +379,71 @@ test("Home Connect (core): a delayed start shows when it starts from its delay n
   const m = render(dw, {}, SmartApplianceMiniCard).html;
   assert.doesNotMatch(m, /class="mbar"/);
   assert.ok(m.includes(`data-tick="start">Starts at ${clock(set + 3600000)}`));
-  // A washer set by its end is left as before (its "finish in" is not used yet): no end made up from the number.
-  const w = render(hcCloud("washer", "delayedstart", "14400")).html;
-  assert.doesNotMatch(w, /data-tick="ends"/);
+  // A washer set by its end (#133): its "finish in" counts down to the end while it waits — when it ends, no bar at 0 %.
+  const wm = hcCloud("washer", "delayedstart", "5580");
+  const wSet = Date.now() - 30000;
+  wm.states["number.wm_finish_in_relative"].last_changed = new Date(wSet).toISOString();
+  const w = render(wm).html;
+  assert.doesNotMatch(w, /<small> %<\/small>/);
+  assert.ok(w.includes(`data-tick="ends">Ends at ${clock(wSet + 5580000)}`), "ends when its countdown does");
+  assert.doesNotMatch(w, /stepper delay/);
+  // Just gone into delayed start, the number not refreshed yet (still the program's length, changed before): no end.
+  // The card still shows the wait, not a bar at 0 % (full and mini card).
+  const stale = hcCloud("washer", "delayedstart", "3900");
+  stale.states["number.wm_finish_in_relative"].last_changed = new Date(Date.now() - 600000).toISOString();
+  stale.states["sensor.wm_operation_state"].last_changed = new Date(Date.now() - 5000).toISOString();
+  const sh = render(stale).html;
+  assert.doesNotMatch(sh, /data-tick="ends">Ends at/);
+  assert.doesNotMatch(sh, /<small> %<\/small>/, "no bar while the end is not known yet");
+  assert.match(sh, /Delayed start/);
+  assert.doesNotMatch(render(stale, {}, SmartApplianceMiniCard).html, /class="mbar"/);
+  // Not even from a finish time sensor still giving the program's length from now (full and mini card).
+  stale.states["sensor.wm_program_finish_time"] = st(new Date(Date.now() + 3900000).toISOString(), { device_class: "timestamp" });
+  assert.doesNotMatch(render(stale).html, /Ends at/);
+  assert.doesNotMatch(render(stale, {}, SmartApplianceMiniCard).html, /Ends at/);
+  // Changed more than a second before the state: an earlier value, not the countdown yet.
+  const early = hcCloud("washer", "delayedstart", "3900");
+  const eSet = Date.now() - 20000;
+  early.states["number.wm_finish_in_relative"].last_changed = new Date(eSet).toISOString();
+  early.states["sensor.wm_operation_state"].last_changed = new Date(eSet + 1500).toISOString();
+  assert.doesNotMatch(render(early).html, /Ends at/);
+  // Changed within a second before the state (both events of the same update): it counts.
+  const near = hcCloud("washer", "delayedstart", "5580");
+  const nSet = Date.now() - 20000;
+  near.states["number.wm_finish_in_relative"].last_changed = new Date(nSet).toISOString();
+  near.states["sensor.wm_operation_state"].last_changed = new Date(nSet + 500).toISOString();
+  assert.ok(render(near).html.includes(`data-tick="ends">Ends at ${clock(nSet + 5580000)}`));
+  // A countdown that has not ticked for a while (a missed update): the end it gives still holds.
+  const old = hcCloud("washer", "delayedstart", "5580");
+  const oSet = Date.now() - 300000;
+  old.states["number.wm_finish_in_relative"].last_changed = new Date(oSet).toISOString();
+  old.states["sensor.wm_operation_state"].last_changed = new Date(oSet - 60000).toISOString();
+  assert.ok(render(old).html.includes(`data-tick="ends">Ends at ${clock(oSet + 5580000)}`));
+  // A finish time sensor still giving the program's length from now: the number's end wins while it waits.
+  const sensor = hcCloud("washer", "delayedstart", "5580");
+  sensor.states["number.wm_finish_in_relative"].last_changed = new Date(wSet).toISOString();
+  sensor.states["sensor.wm_program_finish_time"] = st(new Date(Date.now() + 3900000).toISOString(), { device_class: "timestamp" });
+  assert.ok(render(sensor).html.includes(`data-tick="ends">Ends at ${clock(wSet + 5580000)}`));
+  // The mini card too: when it ends, no bar at 0 %.
+  const wmini = render(wm, {}, SmartApplianceMiniCard).html;
+  assert.doesNotMatch(wmini, /class="mbar"/);
+  assert.ok(wmini.includes(`Ends at ${clock(wSet + 5580000)}`));
+  // The number gone while it waits (remote start switched off): the wait, no end from the finish time sensor, no bar
+  const gone = hcCloud("washer", "delayedstart", "5580");
+  gone.states["number.wm_finish_in_relative"] = { ...gone.states["number.wm_finish_in_relative"], state: "unavailable" };
+  gone.states["sensor.wm_program_finish_time"] = st(new Date(Date.now() + 3900000).toISOString(), { device_class: "timestamp" });
+  const gh = render(gone).html;
+  assert.doesNotMatch(gh, /Ends at/);
+  assert.doesNotMatch(gh, /<small> %<\/small>/);
+  assert.doesNotMatch(render(gone, {}, SmartApplianceMiniCard).html, /class="mbar"/);
+  // Running, the number stays at the old delay: the end is the finish time sensor's, not one read from the number.
+  const run = hcCloud("washer", "run", "4560");
+  run.states["number.wm_finish_in_relative"].last_changed = new Date(Date.now() - 3600000).toISOString();
+  const rEnd = Date.now() + 1800000;
+  run.states["sensor.wm_program_finish_time"] = st(new Date(rEnd).toISOString(), { device_class: "timestamp" });
+  const rh = render(run).html;
+  assert.ok(rh.includes(clock(rEnd)), "the finish time sensor's end");
+  assert.ok(!rh.includes(clock(Date.now() - 3600000 + 4560000)) || clock(rEnd) === clock(Date.now() - 3600000 + 4560000));
 });
 
 test("Home Connect Local: ready shows the program picker and options, Start presses its button", async () => {
