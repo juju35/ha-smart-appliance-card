@@ -624,21 +624,24 @@ export class HomeConnectBaseCard extends HTMLElement {
       }
     }
     // Home Connect (#127, #133): while it waits, no finish time, only the delay sent with the start in its number — "start
-    // in" counted from when it was set, or "finish in" (washers, dryers), when it ends (it counts down every minute). Set when the number last changed or,
-    // the same delay sent again leaving the number as it was, when the appliance went into delayed start.
+    // in" counted from when it was set (when the number last changed or, the same delay sent again leaving the number as
+    // it was, when the appliance went into delayed start), or "finish in" (washers, dryers), when it ends.
     var waitEnd = false;
     if (!startAt && state === 'delayedstart' && r.platform === 'home_connect' && this._avail(ent.delay)) {
       var ds = this._st(ent.delay), dSecs = Number(ds.state) * ({ s: 1, min: 60, h: 3600 }[ds.attributes.unit_of_measurement] || 1);
       var dChanged = Date.parse(ds.last_changed) || 0, opChanged = Date.parse(this._st(ent.operation_state)?.last_changed) || 0;
       var dFinish = /finish/.test(this._hass.entities?.[ent.delay]?.translation_key || ent.delay);
-      // "Finish in" counts down every minute while it waits (#133): from its own last change, and only once it changed
-      // after the appliance went into delayed start (until then it may still hold the program's length).
-      var dFresh = !dFinish || (dChanged >= opChanged - 1000 && Date.now() - dChanged < 120000);
+      // "Finish in" counts down every minute while it waits (#133): the end is its own last change plus its value (both
+      // from Home Assistant's clock, whatever the browser's), once it changed after the appliance went into delayed start
+      // — until then it may still hold the program's length. Without an end yet, the card still shows the wait, not a bar.
+      var dFresh = !dFinish || dChanged >= opChanged - 1000;
       var dSince = dFinish ? dChanged : Math.max(dChanged, opChanged);
       var dAt = dSecs > 0 && dFresh ? (dSince > 0 ? dSince : Date.now()) + dSecs * 1000 : null;
+      if (dFinish) waitEnd = true;
       if (dAt != null && dAt > Date.now()) {
         if (!dFinish) startAt = new Date(dAt);
-        else if (!finish) { finish = new Date(dAt); waitEnd = true; }
+        // The number rather than a finish time sensor, which may still give the program's length from now (#133).
+        else finish = new Date(dAt);
       }
     }
     if (!finish && running && left != null && left > 0) finish = new Date((startAt ? startAt.getTime() : Date.now()) + left * 60000);
@@ -1075,12 +1078,16 @@ export class HomeConnectBaseCard extends HTMLElement {
     if (finishMode && cloud && hcNormState(r.platform, this._val(r.ent.operation_state)) !== 'ready') return null;
     var length = finishMode ? base : 0;
     var max = s.attributes.max != null ? Number(s.attributes.max) * unit : 86400;
+    var step = Number(s.attributes.step) * unit;
+    // Home Connect takes the delay in its number's steps (washers, dryers: whole minutes), never above its maximum.
+    var stepped = cloud && step > 1;
+    if (stepped) max = Math.floor(max / step) * step;
     // Whole minutes, rounded up: a time chosen stays chosen until it has come.
     var wait = this._delayAt != null ? Math.ceil((this._delayAt - now) / 60000) * 60 : 0;
-    var secs = wait + length, step = Number(s.attributes.step) * unit;
-    // Home Connect takes the delay in its number's steps (washers, dryers: whole minutes); the times shown are the ones
-    // sent, rounded up the same way.
-    if (cloud && step > 1) secs = Math.ceil(secs / step) * step;
+    var secs = wait + length;
+    // The times shown are the ones sent, rounded up to the step the same way.
+    if (stepped) secs = Math.min(Math.ceil(secs / step) * step, max);
+    else secs = Math.min(secs, max);
     var startAt = wait >= 60 ? now + (secs - length) * 1000 : now, endAt = startAt + length * 1000;
     var title = wait >= 60 ? this._t('starts_in').replace('{t}', this._until(new Date(startAt))) : '';
     if (finishMode) title = `${title ? `${title} · ` : ''}${this._t('ends_at')} ${this._clock(new Date(endAt))}`;
@@ -1108,7 +1115,8 @@ export class HomeConnectBaseCard extends HTMLElement {
     var next = dir > 0 ? Math.floor(start / half) * half + half : Math.ceil(start / half) * half - half;
     // Less than a minute before a half hour, + goes to the next one rather than staying on "Now".
     if (dir > 0 && next - now < 60000) next += half;
-    next = Math.min(next, now + d.maxWait * 1000);
+    // At most the longest delay, on a whole minute so that the time shown does not move from one minute to the next.
+    next = Math.min(next, Math.floor((now + d.maxWait * 1000) / 60000) * 60000);
     this._delayAt = next - now >= 60000 ? next : null;
     this._sig = null;
     this._update();
