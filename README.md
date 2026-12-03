@@ -1,5 +1,6 @@
 # ha-smart-appliance-card
 
+<!-- ha-marketplace:exclude-start -->
 [![Marketplace](https://img.shields.io/badge/Marketplace-Custom-41BDF5.svg)](https://www.home-assistant.io/integrations/marketplace/)
 [![HACS Validation](https://github.com/juju35/ha-smart-appliance-card/actions/workflows/hacs.yml/badge.svg)](https://github.com/juju35/ha-smart-appliance-card/actions/workflows/hacs.yml)
 [![Validate](https://github.com/juju35/ha-smart-appliance-card/actions/workflows/validate.yml/badge.svg)](https://github.com/juju35/ha-smart-appliance-card/actions/workflows/validate.yml)
@@ -7,6 +8,7 @@
 [![Release](https://img.shields.io/github/v/release/juju35/ha-smart-appliance-card)](https://github.com/juju35/ha-smart-appliance-card/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/juju35/ha-smart-appliance-card/blob/main/LICENSE)
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/julienstep9)
+<!-- ha-marketplace:exclude-end -->
 
 <p align="center"><img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/images/icon.svg" alt="Smart Appliance Card" width="120"></p>
 
@@ -105,6 +107,7 @@ Each type is detected by itself; `kind` is the value to set when it can't be (a 
 
 ## Installation
 
+<!-- ha-marketplace:exclude-start -->
 ### Via the Marketplace (recommended)
 
 Click the button below to add the repository directly:
@@ -128,6 +131,7 @@ The Marketplace registers the dashboard resource for you.
    - URL: `/local/smart-appliance-card.js`
    - Type: **JavaScript Module**
 4. Clear your browser cache and refresh
+<!-- ha-marketplace:exclude-end -->
 
 ### Upgrading from ha-home-connect-card (1.x)
 
