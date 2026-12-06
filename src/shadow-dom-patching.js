@@ -6,7 +6,7 @@
 // A custom element (ha-icon, ha-card…) may set attributes on itself (a style, a state): it only loses those the
 // previous render gave it (hcTplAttrs) and are no longer in this one.
 import { HC_CYCLE_ACTIVE, HC_CYCLE_HISTORY, HC_CYCLE_REFRESH, HC_DOOR_GRACE, HC_DOOR_HISTORY, HC_ERROR_TIMEOUT, HC_NO_POWER_OFF, HC_RETRYABLE, HC_RETRY_DELAY, hcCycleEnergy, hcDelay, hcErrText, hcEsc, hcLang, hcLocale, hcNoPowerOff, hcSince, hcT } from "./i18n-helpers.js";
-import { HC_ALERT_ON, HC_ALL_ROLES, HC_ART, HC_ART_OPEN, HC_BRAND_LOGOS, HC_CMD_PRESS, HC_CMD_SELECTS, HC_CMD_TOGGLES, HC_COLD, HC_CUSTOM_ALERT_ON, HC_FREEZER_WORDS, HC_HOT, HC_OPERATION_OPTIONS, HC_PROFILES, HC_PX, HC_STATE_COLORS, HC_TOO_WARM, hcBrand, hcChip, hcCustomAlerts, hcDeviceRoles, hcFindDevice, hcFocusKey, hcHumanize, hcKindOf, hcMinutes, hcNormState, hcOwnEntities, hcPicture, hcRows, hcTempPairs } from "./appliance-profiles.js";
+import { HC_ALERT_ON, hcAlarmText, HC_ALL_ROLES, HC_ART, HC_ART_OPEN, HC_BRAND_LOGOS, HC_CMD_PRESS, HC_CMD_SELECTS, HC_CMD_TOGGLES, HC_COLD, HC_CUSTOM_ALERT_ON, HC_FREEZER_WORDS, HC_HOT, HC_OPERATION_OPTIONS, HC_PROFILES, HC_PX, HC_STATE_COLORS, HC_TOO_WARM, hcBrand, hcChip, hcCustomAlerts, hcDeviceRoles, hcFindDevice, hcFocusKey, hcHumanize, hcKindOf, hcMinutes, hcNormState, hcOwnEntities, hcPicture, hcRows, hcTempPairs } from "./appliance-profiles.js";
 import { HC_BANNER_DROP, HC_BANNER_STYLE, HC_ICON_COLORS, HC_LAUNDRY, HC_SCENES, PILL_GAP_PX, PILL_GROUND_PX, hcIsNight } from "./illustrated-header.js";
 
 export var hcUid = 0;
@@ -92,7 +92,7 @@ export class HomeConnectBaseCard extends HTMLElement {
   setConfig(config) {
     if (!config) throw new Error('Invalid configuration');
     this._config = Object.assign({
-      show_program: true, show_controls: true, show_options: true, show_alerts: true, show_power: true, show_energy: true,
+      show_program: true, show_controls: true, show_options: true, show_alerts: true, show_power: true, show_energy: true, show_water: true, show_settings: true,
     }, config);
     // show_title / show_subtitle: the header's title / subtitle, hidden by the stylesheet
     this.toggleAttribute?.("hide-title", config.show_title === false);
@@ -110,7 +110,12 @@ export class HomeConnectBaseCard extends HTMLElement {
         }
       };
       this.shadowRoot.addEventListener('keydown', (ev) => {
-        if (ev.key === 'Escape') unfreeze();
+        if (ev.key === 'Tab' && this._settingsOpen) this._trapFocus(ev);
+        if (ev.key === 'Escape') {
+          var a = this.shadowRoot.activeElement;
+          if (this._settingsOpen && !(a && a.tagName === 'SELECT')) this._openSettings(false);
+          unfreeze();
+        }
         var id = ev.composedPath()[0]?.dataset?.entity;
         if (id && (ev.key === 'Enter' || ev.key === ' ')) {
           ev.preventDefault();
@@ -162,6 +167,8 @@ export class HomeConnectBaseCard extends HTMLElement {
     // The cancelled timers would have reset these: an armed Stop or an old error must not survive leaving the view.
     this._confirming = null;
     this._error = null;
+    // An open Settings window closes when the card leaves the page.
+    this._settingsOpen = false;
     this._sig = null;
   }
 
@@ -233,6 +240,7 @@ export class HomeConnectBaseCard extends HTMLElement {
     // Everything else the integration exposes as a switch or select is a program option.
     ent.option_switches = found.switches.filter((id) => used.indexOf(id) < 0);
     ent.option_selects = found.selects.filter((id) => used.indexOf(id) < 0);
+    ent.settings = (found.settings || []).filter((id) => used.indexOf(id) < 0);
     ent.temps = found.temps || [];
     ent.doors = found.doors || [];
     ent.zones = found.zones || [];
@@ -267,7 +275,7 @@ export class HomeConnectBaseCard extends HTMLElement {
   _update() {
     if (!this._config || !this._hass || !this.shadowRoot) return;
     var r = this._resolve();
-    var ids = HC_ALL_ROLES.map((role) => r.ent[role]).concat(r.ent.option_switches, r.ent.option_selects, r.ent.temps,
+    var ids = HC_ALL_ROLES.map((role) => r.ent[role]).concat(r.ent.option_switches, r.ent.option_selects, r.ent.settings, r.ent.temps,
       ...r.ent.zones.map((z) => z.ids), hcCustomAlerts(this._config).map((a) => a.entity));
     var hass = this._hass;
     // Home Assistant replaces a state object when it changes: the same objects as last time give the same text, so
@@ -287,7 +295,7 @@ export class HomeConnectBaseCard extends HTMLElement {
     // The device name and the 12/24 h preference are drawn too: a rename or a locale change redraws at once.
     var dev = r.deviceId && hass.devices ? hass.devices[r.deviceId] : null;
     var sig = JSON.stringify([this._lang(), r.deviceId, dev ? [dev.name_by_user, dev.name] : null,
-      hass.locale?.time_format, this._zoomed, this._confirming, this._reloading, this._starting,
+      hass.locale?.time_format, this._zoomed, !!this._settingsOpen, this._confirming, this._reloading, this._starting,
       this._error ? [this._error.key, this._error.detail] : null, this._config.illustration !== false && hcIsNight(hass, this._config), hcNoPowerOff.has(this._powerKey(r)), Array.from(this._pending), states]);
     if (sig === this._sig) return;
     // Don't rebuild while a dropdown is open in the card.
@@ -459,21 +467,23 @@ export class HomeConnectBaseCard extends HTMLElement {
     return null;
   }
 
-  // Energy of the running or last cycle, from the recorder (history of the operation state and the meter), read again
-  // when the operation state changes and every few minutes while a cycle runs. Null until it answers.
-  _cycleEnergy(ent, platform) {
-    var opId = ent.operation_state, meterId = ent.energy;
+  // Energy (or water) of the running or last cycle, from the recorder (history of the operation state and the meters),
+  // read again when the operation state changes and every few minutes while a cycle runs. Null until it answers.
+  _cycleUse(ent, platform, meterId) {
+    var opId = ent.operation_state;
     var op = this._st(opId), meter = this._st(meterId);
     if (!op || !meter || !this._hass.callWS) return null;
     var now = Date.now();
-    var key = JSON.stringify([opId, meterId, op.state, op.last_changed]);
+    var meters = [ent.energy, ent.water].filter((id) => this._st(id) && (id !== ent.energy || this._config.show_energy) &&
+      (id !== ent.water || this._config.show_water));
+    var key = JSON.stringify([opId, meters, op.state, op.last_changed]);
     var h = this._cycleHist;
     var running = HC_CYCLE_ACTIVE.indexOf(hcNormState(platform, op.state)) >= 0;
     if (!h || h.key !== key || (running && h.done && now - h.at > HC_CYCLE_REFRESH)) {
       h = this._cycleHist = { key: key, at: now, rows: h?.key === key ? h.rows : null };
       this._hass.callWS({
         type: 'history/history_during_period', start_time: new Date(now - HC_CYCLE_HISTORY).toISOString(),
-        entity_ids: [opId, meterId], minimal_response: true, no_attributes: true, significant_changes_only: false,
+        entity_ids: [opId].concat(meters), minimal_response: true, no_attributes: true, significant_changes_only: false,
       }).then((res) => res, () => null).then((res) => {
         if (this._cycleHist !== h) return;
         h.done = true;
@@ -484,6 +494,18 @@ export class HomeConnectBaseCard extends HTMLElement {
     }
     if (!h.rows) return null;
     return hcCycleEnergy(h.rows[opId], h.rows[meterId], platform, Number(meter.state), now);
+  }
+
+  _cycleEnergy(ent, platform) { return this._cycleUse(ent, platform, ent.energy); }
+
+  // The water of the running or last cycle, next to its energy (#137).
+  _waterChip(ent, platform) {
+    if (!this._config.show_water || !ent.water) return '';
+    var cycle = this._cycleUse(ent, platform, ent.water);
+    if (!cycle) return '';
+    var unit = this._st(ent.water).attributes.unit_of_measurement || 'L';
+    var value = `${new Intl.NumberFormat(this._locale(), { maximumFractionDigits: unit === 'L' ? 0 : 2 }).format(cycle.used)} ${unit}`;
+    return hcChip('chip extra', 'mdi:water', hcEsc(this._t(cycle.active ? 'cycle_energy' : 'last_cycle_energy').replace('{e}', value)), ent.water);
   }
 
   _energyChip(ent, platform) {
@@ -705,15 +727,23 @@ export class HomeConnectBaseCard extends HTMLElement {
     if (online && !profile.simple) {
       var energyChip = this._energyChip(ent, r.platform);
       if (energyChip) chips.push(energyChip);
+      var waterChip = this._waterChip(ent, r.platform);
+      if (waterChip) chips.push(waterChip);
     }
     if (c.show_alerts) {
       [['salt', 'mdi:shaker-outline'], ['rinse_aid', 'mdi:water-alert-outline'], ['bean_container', 'mdi:coffee-off-outline'],
         ['water_tank', 'mdi:cup-water'], ['drip_tray', 'mdi:tray-full'], ['descale', 'mdi:water-opacity'], ['clean', 'mdi:spray-bottle'],
-        ['idos_1', 'mdi:cup-outline'], ['idos_2', 'mdi:cup-outline']].forEach((a) => {
+        ['idos_1', 'mdi:cup-outline'], ['idos_2', 'mdi:cup-outline'], ['detergent_low', 'mdi:cup-outline'],
+        ['softener_low', 'mdi:flask-outline']].forEach((a) => {
         var v = this._val(ent[a[0]]);
         if (v === 'full' ? a[0] === 'drip_tray' : HC_ALERT_ON.indexOf(v) >= 0) chips.push(hcChip('chip warn', a[1], this._t(a[0]), ent[a[0]]));
       });
       if (online) chips = chips.concat(this._tempAlerts(ent, kind, deviceName));
+      // The appliance's own alarm codes (LocalThings: DispenserOpen…), `none` when clear (#137).
+      var alarm = this._val(ent.alarm_code);
+      if (online && alarm && this._avail(ent.alarm_code) && alarm !== 'none') {
+        chips.push(hcChip('chip warn', 'mdi:alert-outline', hcEsc(this._t('alarm').replace('{a}', alarm.split(/,\s*/).map(hcAlarmText).join(', '))), ent.alarm_code));
+      }
       chips = chips.concat(this._customAlerts());
     }
     if (!online) chips.push(`<span class="chip"><ha-icon icon="mdi:cloud-off-outline"></ha-icon>${this._t('offline')}</span>`);
@@ -735,23 +765,15 @@ export class HomeConnectBaseCard extends HTMLElement {
     // Program options: selects (temperature, spin…) and switches (intensive zone, hygiene…).
     var optionsHtml = '', optPx = 0;
     // Options can't be changed once a program runs, so they're only shown before starting.
-    if (c.show_options && online && powerOn && !running) {
+    // The Settings window is for washers and dryers (#137): other appliances keep their settings to themselves.
+    var settingIds = c.show_settings && online && powerOn && !running && HC_LAUNDRY.indexOf(kind) >= 0 ? ent.settings.filter((id) => this._st(id)) : [];
+    if (!settingIds.length) this._settingsOpen = false;
+    if ((c.show_options || settingIds.length) && online && powerOn && !running) {
       // Options the selected program doesn't support (or not loaded yet) stay visible, greyed out.
-      var optIds = ent.option_selects.concat(ent.option_switches).filter((id) => this._st(id));
+      var optIds = c.show_options ? ent.option_selects.concat(ent.option_switches).filter((id) => this._st(id)) : [];
       var anyAvail = optIds.some((id) => this._avail(id));
-      var selects = ent.option_selects.filter((id) => this._st(id)).map((id) => {
-        var s = this._st(id), ok = this._avail(id);
-        var o = ok
-          ? (s.attributes.options || []).map((v) =>
-            `<option value="${hcEsc(v)}"${v === s.state ? ' selected' : ''}>${hcEsc(this._fmt(id, v))}</option>`).join('')
-          : '<option selected>—</option>';
-        return `<label class="field small"><span>${hcEsc(this._entityLabel(id, deviceName))}</span><select data-select="${hcEsc(id)}"${ok ? '' : ' disabled'}>${o}</select></label>`;
-      }).join('');
-      var toggles = ent.option_switches.filter((id) => this._st(id)).map((id) => {
-        var ok = this._avail(id), on = ok && this._val(id) === 'on';
-        return '<button class="toggle' + (on ? ' on' : '') + '" data-toggle="' + hcEsc(id) + '" aria-pressed="' + on + '"' + (ok && !this._pending.has(id) ? '' : ' disabled') + '>' +
-          '<ha-icon icon="' + (on ? 'mdi:checkbox-marked-circle' : 'mdi:checkbox-blank-circle-outline') + '"></ha-icon>' + hcEsc(this._entityLabel(id, deviceName)) + '</button>';
-      }).join('');
+      var ctl = c.show_options ? this._optionControls(ent.option_selects, ent.option_switches, deviceName) : { selects: '', toggles: '' };
+      var selects = ctl.selects, toggles = ctl.toggles;
       // Home Connect only loads options when the selected program changes, so after
       // a Home Assistant restart they all stay unavailable until then.
       var reload = '';
@@ -764,12 +786,14 @@ export class HomeConnectBaseCard extends HTMLElement {
         reload = '<div class="reload"><span>' + this._t(local ? 'options_local' : 'options_not_loaded') + '</span>' +
           (canReload ? `<button class="link" data-action="reload_options"${reloadOff ? ' disabled' : ''}${local ? ` title="${hcEsc(this._t('options_local'))}"` : ''}><ha-icon icon="mdi:refresh"></ha-icon>${this._t('reload_options')}</button>` : '') + '</div>';
       }
-      if (selects || toggles) {
+      // The appliance's settings (dosing, sounds, lights…) open in their own window from the section's title (#137).
+      var setBtn = settingIds.length ? `<button class="link aside-btn" data-action="settings" aria-haspopup="dialog"><ha-icon icon="mdi:cog-outline"></ha-icon>${hcEsc(this._t('settings'))}</button>` : '';
+      if (selects || toggles || setBtn) {
         // Drop-downs sit three to a row at the usual card width, the option pills about three to a row too.
-        var nSel = ent.option_selects.filter((id) => this._st(id)).length;
-        var nTog = ent.option_switches.filter((id) => this._st(id)).length;
+        var nSel = c.show_options ? ent.option_selects.filter((id) => this._st(id)).length : 0;
+        var nTog = c.show_options ? ent.option_switches.filter((id) => this._st(id)).length : 0;
         optPx = HC_PX.section + Math.ceil(nSel / 3) * HC_PX.selectRow + Math.ceil(nTog / 3) * HC_PX.toggleRow + (reload ? HC_PX.reload : 0);
-        optionsHtml = '<div class="section"><div class="section-title"><ha-icon icon="mdi:tune-variant"></ha-icon>' + this._t('options') + '</div>' +
+        optionsHtml = '<div class="section"><div class="section-title"><ha-icon icon="mdi:tune-variant"></ha-icon>' + this._t('options') + setBtn + '</div>' +
           (selects ? `<div class="grid">${selects}</div>` : '') +
           (toggles ? `<div class="toggles">${toggles}</div>` : '') + reload + '</div>';
       }
@@ -867,7 +891,62 @@ export class HomeConnectBaseCard extends HTMLElement {
         powerBtn + this._zoomButton() +
       '</div>') +
       heroHtml + zonesHtml + setpointsHtml + programHtml + optionsHtml + own.html + errorHtml + controls +
+      (this._settingsOpen ? this._settingsHtml(settingIds, deviceName) : '') +
     '</ha-card>');
+  }
+
+  // Drop-downs and on / off pills of the appliance's own selects and switches: program options, or settings.
+  _optionControls(selIds, togIds, deviceName) {
+    var selects = selIds.filter((id) => this._st(id)).map((id) => {
+      var s = this._st(id), ok = this._avail(id);
+      var o = ok
+        ? (s.attributes.options || []).map((v) =>
+          `<option value="${hcEsc(v)}"${v === s.state ? ' selected' : ''}>${hcEsc(this._fmt(id, v))}</option>`).join('')
+        : '<option selected>—</option>';
+      return `<label class="field small"><span>${hcEsc(this._entityLabel(id, deviceName))}</span><select data-select="${hcEsc(id)}"${ok ? '' : ' disabled'}>${o}</select></label>`;
+    }).join('');
+    var toggles = togIds.filter((id) => this._st(id)).map((id) => {
+      var ok = this._avail(id), on = ok && this._val(id) === 'on';
+      return '<button class="toggle' + (on ? ' on' : '') + '" data-toggle="' + hcEsc(id) + '" aria-pressed="' + on + '"' + (ok && !this._pending.has(id) ? '' : ' disabled') + '>' +
+        '<ha-icon icon="' + (on ? 'mdi:checkbox-marked-circle' : 'mdi:checkbox-blank-circle-outline') + '"></ha-icon>' + hcEsc(this._entityLabel(id, deviceName)) + '</button>';
+    }).join('');
+    return { selects: selects, toggles: toggles };
+  }
+
+  // The Settings window (#137): the appliance's settings (LocalThings' dosing, sounds, lights…), at the top of the card
+  // over a veil; the veil, its close button or Escape close it.
+  _settingsHtml(ids, deviceName) {
+    var ctl = this._optionControls(ids.filter((id) => id.indexOf('select.') === 0), ids.filter((id) => id.indexOf('switch.') === 0), deviceName);
+    var title = hcEsc(this._t('settings'));
+    return '<div class="veil" data-action="settings_close"></div>' +
+      `<div class="sheet" role="dialog" aria-modal="true" aria-label="${title}">` +
+        `<div class="section-title"><ha-icon icon="mdi:cog-outline"></ha-icon>${title}` +
+          `<button class="sb sheet-close" data-action="settings_close" title="${hcEsc(this._t('close'))}" aria-label="${hcEsc(this._t('close'))}"><ha-icon icon="mdi:close"></ha-icon></button></div>` +
+        (ctl.selects ? `<div class="grid">${ctl.selects}</div>` : '') +
+        (ctl.toggles ? `<div class="toggles">${ctl.toggles}</div>` : '') +
+      '</div>';
+  }
+
+  // While the Settings window is open, Tab and Shift+Tab go round its own controls only: the rest of the card is under
+  // its veil.
+  _trapFocus(ev) {
+    var sheet = this.shadowRoot.querySelector?.('.sheet');
+    var items = sheet ? [...sheet.querySelectorAll('button:not([disabled]), select:not([disabled])')] : [];
+    if (!items.length) return;
+    var a = this.shadowRoot.activeElement, first = items[0], last = items[items.length - 1];
+    var inside = items.indexOf(a) >= 0;
+    if (ev.shiftKey ? (!inside || a === first) : (!inside || a === last)) {
+      ev.preventDefault();
+      (ev.shiftKey ? last : first).focus();
+    }
+  }
+
+  _openSettings(open) {
+    this._settingsOpen = open;
+    this._update();
+    // The keyboard goes to the window's close button, and back to the button that opened it.
+    var sel = open ? '.sheet-close' : '[data-action="settings"]';
+    this.shadowRoot?.querySelector?.(sel)?.focus?.();
   }
 
   // A program-less appliance at work: a super mode on, the hood's fan turning or venting, a hob zone on, its light aside.
@@ -1497,6 +1576,14 @@ export class HomeConnectBaseCard extends HTMLElement {
         ' background: var(--secondary-background-color, rgba(128,128,128,0.12)); color: var(--primary-text-color); }' +
       '.sb ha-icon { --mdc-icon-size: 18px; width: 18px; height: 18px; }' +
       '.sb:disabled { opacity: 0.4; }' +
+      '.section-title .aside-btn { margin: -4px -8px -4px auto; text-transform: none; letter-spacing: 0; }' +
+      // The Settings window: at the top of the card, over a veil on the rest of it; scrolls when taller than the card.
+      'ha-card { position: relative; }' +
+      '.veil { position: absolute; inset: 0; z-index: 4; border-radius: inherit; background: color-mix(in srgb, var(--primary-text-color) 22%, transparent); }' +
+      '.sheet { position: absolute; z-index: 5; top: 8px; left: 8px; right: 8px; max-height: calc(100% - 16px); overflow: auto; box-sizing: border-box;' +
+        ' display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 12px; border-radius: 12px;' +
+        ' background: var(--card-background-color, var(--ha-card-background, #fff)); box-shadow: 0 6px 24px rgba(0,0,0,.25); }' +
+      '.sheet-close { margin-left: auto; width: 28px; height: 28px; }' +
       '.section-title .aside { margin-left: auto; text-transform: none; letter-spacing: 0; font-weight: 400; font-size: 11px; }' +
       // A hob's zones: tiles two (or more) to a row, a 40 px round icon tinted by the state while the zone heats.
       '.zones { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }' +
@@ -1635,6 +1722,12 @@ export class HomeConnectBaseCard extends HTMLElement {
         break;
       case 'reload_options':
         this._reloadOptions();
+        break;
+      case 'settings':
+        this._openSettings(true);
+        break;
+      case 'settings_close':
+        this._openSettings(false);
         break;
       case 'pause':
       case 'resume':
