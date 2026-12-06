@@ -50,13 +50,14 @@ Pick the appliance: the card works out its type and its brand, and finds all its
 - Status with colour, progress bar, finish time and time left, the program step when the integration reports it (spinning, drying…)
 - Program picker and **Start** (when remote start is enabled), **Pause / Resume**, **Stop** with a confirmation tap, whatever the integration offers
 - Program options before starting, and the settings of appliances without programs (super modes, fan stage…)
+- A **Settings** window (LocalThings) for the appliance's settings that aren't program options — detergent and softener quantities, auto dosing, sounds, lights… — opened from the *Options* title, so the card itself stays uncluttered
 - A delayed start before starting (Home Connect Local; Home Connect dishwashers, ovens, washers and dryers): *Starts at* [−] **Now** [+], moved by half hours, the end in the tooltip on a washer or dryer; **Start** then waits for it. With Home Connect, remote start must be allowed on the appliance, the delay is rounded to the appliance's step and capped at its longest delay, and washers and dryers offer it only while ready with the program's length (after a program, a cancelled delay or a Stop: once switched off and on, or a program chosen). While a washer or dryer waits, the card shows when it ends
 - Temperatures of fridges, freezers and wine cabinets (each compartment's temperature with its setpoint, *6 °C → 4 °C*), and of ovens while cooking
 - − / + buttons to change a fridge or freezer setpoint from the card (a number, or a select of temperatures), one chip per open door on a fridge-freezer with several doors, and a *Too warm* alert when a compartment goes above a threshold (`temperature_alert`, `freezer_temperature_alert`)
-- Door state, salt and rinse aid alerts, washer i-Dos fill level alerts, coffee machine bean container, water tank, drip tray, descaling and cleaning alerts, and alerts of your own (`alerts`)
+- Door state, salt and rinse aid alerts, washer i-Dos fill level alerts, detergent and softener low alerts and the appliance's alarm codes (LocalThings), coffee machine bean container, water tank, drip tray, descaling and cleaning alerts, and alerts of your own (`alerts`)
 - Entities of your own: chips for other sensors (`sensors`), a *Commands* section with drop-downs, switches, buttons and scripts (`commands`), and the power or energy of a smart plug in place of the appliance's (`entities.watts`, `entities.energy`)
 - A reminder chip when a program has finished and the door hasn't been opened since ("Finished 25 minutes ago, door still closed")
-- Energy per cycle: with an energy meter on the appliance (or a smart plug's, set as `entities.energy`), *This cycle: 0.6 kWh* while a program runs, then *Last cycle: 0.9 kWh*, with its cost when a price is set
+- Energy per cycle: with an energy meter on the appliance (or a smart plug's, set as `entities.energy`), *This cycle: 0.6 kWh* while a program runs, then *Last cycle: 0.9 kWh*, with its cost when a price is set; and the water per cycle next to it, with a water meter on the appliance (*Last cycle: 52 L*)
 - A click on a chip (door, temperature, alert…) opens the more-info dialog of its entity
 - Visual editor in the dashboard UI (no YAML needed)
 - English, French, German, Spanish, Serbian (Cyrillic and Latin), Italian, Dutch, European Portuguese, Polish, Romanian, Danish, Swedish, Bulgarian, Russian, Ukrainian, Hungarian, Slovak, Czech, Slovenian, Latvian and Greek, follows the Home Assistant language
@@ -71,7 +72,7 @@ Pick the appliance: the card works out its type and its brand, and finds all its
 | <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/images/home_connect.png" alt="" width="16"> [Home Connect Local](https://github.com/chris-mc1/homeconnect_local_hass) (custom, local network, no cloud) — Bosch, Siemens, Neff, Gaggenau, Constructa | Same appliances as Home Connect, type read from the device model | Status, progress, time left, program picker with its options, **Start**, **Pause / Resume**, **Stop**, delayed start (start in / finish in), power, door (binary sensor), salt and rinse aid levels, coffee machine tanks, fridge super modes, lights |
 | <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/logos/miele.svg" alt="" width="16"> [Miele](https://www.home-assistant.io/integrations/miele/) (built in) | Washing machines, tumble dryers, washer-dryers, dishwashers, ovens (steam and combi included), microwaves, hobs, coffee machines, cooker hoods, fridges, freezers, wine cabinets | Status and program phase, program, progress and finish time from the elapsed and remaining times, **Start**, **Pause**, **Stop**, power, door, zone temperatures, super cooling and super freezing |
 | <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/images/smartthings.png" alt="" width="16"> [SmartThings](https://www.home-assistant.io/integrations/smartthings/) (built in) — Samsung | Washing machines, tumble dryers, washer-dryers, dishwashers, ovens, cooker hoods, fridges, freezers | Machine and job state, progress, finish time, **Start / Pause / Resume / Stop** through the operating state, dishwasher course picker, door, temperatures, rapid cooling and freezing |
-| <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/images/localthings.png" alt="" width="16"> [LocalThings](https://github.com/mbillow/localthings) (custom, local network, no cloud) — Samsung | Washing machines, tumble dryers, dishwashers, ovens and ranges, fridges, type read from the device name or the entities | Machine state and step (oven cavity state, laundry progress), progress, finish time, cycle or oven mode picker, **Start / Pause / Resume / Stop** buttons, remote control, power, door, oven temperatures; fridge and freezer temperatures with their setpoints (− / + on a setpoint given as a number or as a list of values), one chip per open door, rapid fridge |
+| <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/images/localthings.png" alt="" width="16"> [LocalThings](https://github.com/mbillow/localthings) (custom, local network, no cloud) — Samsung | Washing machines, tumble dryers, dishwashers, ovens and ranges, fridges, type read from the device name or the entities | Machine state and step (oven cavity state, laundry progress), progress, finish time, cycle or oven mode picker, **Start / Pause / Resume / Stop** buttons, remote control, power, door, oven temperatures; fridge and freezer temperatures with their setpoints (− / + on a setpoint given as a number or as a list of values), one chip per open door, rapid fridge; washers and dryers: temperature, spin speed, rinse cycles, soil and dry level as program options, dosing and other settings in a **Settings** window, water per cycle, detergent / softener low and alarm code chips |
 | <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/logos/lg.svg" alt="" width="16"> [LG ThinQ](https://www.home-assistant.io/integrations/lg_thinq/) (built in) — LG | Washing machines, tumble dryers, WashTower and WashCombo, dishwashers, ovens, microwaves, hobs, cooker hoods, fridges, wine cabinets, Styler | Current state and step, progress and finish time, **Start** and **Stop** through the operation mode, power, remote start, door, temperatures, express modes |
 | <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/logos/whirlpool.svg" alt="" width="16"> [Whirlpool](https://www.home-assistant.io/integrations/whirlpool/) (built in) — Whirlpool, Maytag, KitchenAid, Consul | Washing machines, tumble dryers, ovens, fridges | Washer and dryer state, finish time and door; oven state, temperature and **Stop** (set `brand` for a Maytag, KitchenAid or Consul: the integration doesn't say) |
 | <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/images/liebherr.png" alt="" width="16"> [Liebherr](https://www.home-assistant.io/integrations/liebherr/) (built in) — Liebherr | Fridges, freezers, fridge-freezers | Temperature and setpoint of each zone, − / + on the setpoint, *Too warm* alert, SuperCool / SuperFrost (super mode animation), party and night mode, BioFresh-Plus, HydroBreeze and ice maker as settings (set `kind: freezer` for a freezer without SuperFrost) |
@@ -188,6 +189,8 @@ alerts:
     name: Clean the detergent dispenser
 show_power: true
 show_energy: true
+show_water: true
+show_settings: true
 language: en
 entities:
   operation_state: sensor.washing_machine_operation_state
@@ -222,6 +225,8 @@ entities:
 | `show_energy` | both | `true` | Energy chip of the running or last cycle (24 h), when the appliance has an energy meter |
 | `energy_price` | both | — | Price per kWh: the cycle's cost next to its energy (*This cycle: 0.58 kWh · ≈ €0.12*), in Home Assistant's currency |
 | `energy_price_entity` | both | — | A sensor giving the price per kWh (current tariff, Tempo…), used instead of `energy_price` |
+| `show_water` | both | `true` | Water chip of the running or last cycle (24 h), when the appliance has a water meter (*Last cycle: 52 L*) |
+| `show_settings` | both | `true` | LocalThings: the **Settings** button on the *Options* title, opening a window with the appliance's settings (dosing, sounds, lights…) before a program starts |
 | `zoom` | mini | `true` | Detail button at the top right that unfolds the full card (a click elsewhere folds it back) |
 | `language` | both | Auto | Force language: `fr`, `en`, `de`, `es`, `sr`, `sr-Latn`, `it`, `nl`, `pt`, `pl`, `ro`, `da`, `sv`, `bg`, `ru`, `uk`, `hu`, `sk`, `cs`, `sl`, `lv` or `el` (auto-detects from HA settings) |
 | `entities` | both | Auto | Override detected entities (see below) |
@@ -300,9 +305,10 @@ Keys accepted under `entities`:
 | `connectivity` | `binary_sensor` | Online / offline state |
 | `salt` / `rinse_aid` | `sensor` | Salt and rinse aid alerts (dishwashers) |
 | `energy` | `sensor` | Energy meter (kWh / Wh) for the energy per cycle; a smart plug's works too |
+| `water` | `sensor` | Water meter (L, m³…) for the water per cycle |
 | `watts` | `sensor` | What the appliance draws now (W / kW), shown as a chip while above 0; a smart plug's works too |
 
-Every other `switch` and `select` of the device is shown as a program option (or as a setting, on appliances without programs).
+Every other `switch` and `select` of the device is shown as a program option (or as a setting, on appliances without programs). With LocalThings, the settings that aren't program options (`config` entities such as detergent quantity or sound mode) go to the **Settings** window instead.
 
 ### Legacy card types
 
@@ -401,12 +407,14 @@ Miele integration: a tumble dryer drying (progress from the elapsed and remainin
 
 ### <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/logos/samsung.svg" alt="" height="16"> Samsung
 
-SmartThings: a washing machine rinsing, Pause and Stop sent through its operating state.
+SmartThings: a washing machine rinsing, Pause and Stop sent through its operating state. LocalThings: a washing machine ready, its program options on the card and its dosing settings in the Settings window.
 
 | | Light | Dark |
 |---|---|---|
 | Washing machine | <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/screenshots/samsung-washer.png" alt="washing machine" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/screenshots/samsung-washer-dark.png" alt="washing machine dark" width="400"> |
 | Washing machine, at work | <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/screenshots/samsung-washer-running.gif" alt="washing machine, at work" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/screenshots/samsung-washer-running-dark.gif" alt="washing machine, at work dark" width="400"> |
+| Washing machine (LocalThings), program options and the detergent running low | <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/screenshots/samsung-washer-options.png" alt="washing machine, program options" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/screenshots/samsung-washer-options-dark.png" alt="washing machine, program options dark" width="400"> |
+| Washing machine (LocalThings), Settings window | <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/screenshots/samsung-washer-settings.png" alt="washing machine, settings window" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/screenshots/samsung-washer-settings-dark.png" alt="washing machine, settings window dark" width="400"> |
 | Washing machine mini card | <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/screenshots/mini-samsung.png" alt="washing machine mini card" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/screenshots/mini-samsung-dark.png" alt="washing machine mini card dark" width="400"> |
 
 ### <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/logos/lg.svg" alt="" height="28"> LG

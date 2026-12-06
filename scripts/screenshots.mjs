@@ -212,6 +212,9 @@ const icons = {
   "timer-play-outline": "M15 3H9V1H15V3M11 14H13V8H11V14M19 13C19.7 13 20.36 13.13 21 13.35C21 13.23 21 13.12 21 13C21 10.88 20.26 8.93 19.03 7.39L20.45 5.97C20 5.46 19.55 5 19.04 4.56L17.62 6C16.07 4.74 14.12 4 12 4C7.03 4 3 8.03 3 13S7.03 22 12 22C12.59 22 13.16 21.94 13.71 21.83C13.4 21.25 13.18 20.6 13.08 19.91C12.72 19.96 12.37 20 12 20C8.13 20 5 16.87 5 13S8.13 6 12 6 19 9.13 19 13M17 16V22L22 19L17 16Z",
   "minus": "M19,13H5V11H19V13Z",
   "plus": "M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z",
+  "cog-outline": "M12,8A4,4 0 0,1 16,12A4,4 0 0,1 12,16A4,4 0 0,1 8,12A4,4 0 0,1 12,8M12,10A2,2 0 0,0 10,12A2,2 0 0,0 12,14A2,2 0 0,0 14,12A2,2 0 0,0 12,10M10,22C9.75,22 9.54,21.82 9.5,21.58L9.13,18.93C8.5,18.68 7.96,18.34 7.44,17.94L4.95,18.95C4.73,19.03 4.46,18.95 4.34,18.73L2.34,15.27C2.21,15.05 2.27,14.78 2.46,14.63L4.57,12.97L4.5,12L4.57,11L2.46,9.37C2.27,9.22 2.21,8.95 2.34,8.73L4.34,5.27C4.46,5.05 4.73,4.96 4.95,5.05L7.44,6.05C7.96,5.66 8.5,5.32 9.13,5.07L9.5,2.42C9.54,2.18 9.75,2 10,2H14C14.25,2 14.46,2.18 14.5,2.42L14.87,5.07C15.5,5.32 16.04,5.66 16.56,6.05L19.05,5.05C19.27,4.96 19.54,5.05 19.66,5.27L21.66,8.73C21.79,8.95 21.73,9.22 21.54,9.37L19.43,11L19.5,12L19.43,13L21.54,14.63C21.73,14.78 21.79,15.05 21.66,15.27L19.66,18.73C19.54,18.95 19.27,19.04 19.05,18.95L16.56,17.95C16.04,18.34 15.5,18.68 14.87,18.93L14.5,21.58C14.46,21.82 14.25,22 14,22H10M11.25,4L10.88,6.61C9.68,6.86 8.62,7.5 7.85,8.39L5.44,7.35L4.69,8.65L6.8,10.2C6.4,11.37 6.4,12.64 6.8,13.8L4.68,15.36L5.43,16.66L7.86,15.62C8.63,16.5 9.68,17.14 10.87,17.38L11.24,20H12.76L13.13,17.39C14.32,17.14 15.37,16.5 16.14,15.62L18.57,16.66L19.32,15.36L17.2,13.81C17.6,12.64 17.6,11.37 17.2,10.2L19.31,8.65L18.56,7.35L16.15,8.39C15.38,7.5 14.32,6.86 13.12,6.62L12.75,4H11.25Z",
+  "close": "M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z",
+  "cup-outline": "M3 2L5 20.23C5.13 21.23 5.97 22 7 22H17C18 22 18.87 21.23 19 20.23L21 2H3M5.22 4H18.78L17 20H7L5.22 4Z",
   "tray-full": "M18 5H6V7H18M6 9H18V11H6M2 12H4V17H20V12H22V17A2 2 0 0 1 20 19H4A2 2 0 0 1 2 17M18 13H6V15H18Z"
 };
 
@@ -219,7 +222,7 @@ const icons = {
 const entities = {};
 const states = {};
 const PLATFORMS = { dryer: "miele", wd: "lg_thinq", mw: "lg_thinq", hob: "lg_thinq", fz: "miele", wine: "miele", styler: "lg_thinq",
-  stwm: "smartthings", wpdry: "whirlpool", kaov: "whirlpool", hcl: "homeconnect_ws", hclwm: "homeconnect_ws" };
+  stwm: "smartthings", wpdry: "whirlpool", kaov: "whirlpool", hcl: "homeconnect_ws", hclwm: "homeconnect_ws", ltwm: "localthings" };
 const add = (device, id, key, state, attributes = {}) => {
   entities[id] = { entity_id: id, device_id: device, translation_key: key, platform: PLATFORMS[device] || "home_connect" };
   states[id] = { entity_id: id, state, attributes: { friendly_name: id, ...attributes } };
@@ -441,6 +444,7 @@ const devices = {
   wine: { id: "wine", name: "Wine cabinet", manufacturer: "Miele", model: "Wine cabinet" },
   styler: { id: "styler", name: "Styler", manufacturer: "LGE", model: "S5 (DEVICE_STYLER)" },
   stwm: { id: "stwm", name: "Washing machine", manufacturer: "Samsung Electronics", model: "WW90T" },
+  ltwm: { id: "ltwm", name: "Samsung Washer (WW11BB944)", name_by_user: "Washing machine", manufacturer: "Samsung", model: "WW11BB944" },
   wpdry: { id: "wpdry", name: "Dryer", manufacturer: "Whirlpool" },
   kaov: { id: "kaov", name: "Wall oven", manufacturer: "Whirlpool" },
   hcl: { id: "hcl", name: "Dishwasher", manufacturer: "Bosch", model: "Dishwasher" },
@@ -466,6 +470,30 @@ const ws = `window.__ws = async (msg) => {
     [meter]: [{ s: "112.40", lu: now - 4 * 3600 }, { s: "112.71", lu: now - 20 * 60 }],
   };
 };`;
+
+// LocalThings washer, idle, switched on (#137): its program options (filed as settings by LocalThings) in the Options
+// section, its dosing settings in the Settings window, the detergent running low.
+const ltSetting = (id) => { entities[id].entity_category = "config"; };
+add("ltwm", "sensor.samsung_washer_machine_state", "machine_state", "idle", { options: ["idle", "active", "pause"] });
+add("ltwm", "select.samsung_washer_cycle", "washer_cycle_table_02", "Cotton", { friendly_name: "Washing machine Cycle", options: ["Cotton", "Eco 40-60", "Synthetics", "Quick wash"] });
+add("ltwm", "switch.samsung_washer_power", "power_switch", "on");
+add("ltwm", "button.samsung_washer_start", "start", "unknown");
+add("ltwm", "binary_sensor.samsung_washer_remote_control", "remote_control", "on", { device_class: "connectivity" });
+add("ltwm", "binary_sensor.samsung_washer_door", "door_open", "off", { device_class: "door" });
+add("ltwm", "select.samsung_washer_wash_temperature", "wash_temperature", "40 °C", { friendly_name: "Washing machine Wash temperature", options: ["Cold", "20 °C", "40 °C", "60 °C"] });
+add("ltwm", "select.samsung_washer_spin_speed", "spin_speed", "1200", { friendly_name: "Washing machine Spin speed", options: ["800", "1200", "1400"] });
+add("ltwm", "select.samsung_washer_rinse_cycles", "rinse_cycles", "2", { friendly_name: "Washing machine Rinse cycles", options: ["1", "2", "3"] });
+add("ltwm", "switch.samsung_washer_pre_wash", "pre_wash", "off", { friendly_name: "Washing machine Pre-wash" });
+add("ltwm", "switch.samsung_washer_intensive", "intensive", "off", { friendly_name: "Washing machine Intensive" });
+add("ltwm", "switch.samsung_washer_bubble_soak", "bubble_soak", "on", { friendly_name: "Washing machine Bubble soak" });
+add("ltwm", "select.samsung_washer_detergent_quantity", "detergent_quantity", "Standard", { friendly_name: "Washing machine Detergent quantity", options: ["Less", "Standard", "More"] });
+add("ltwm", "select.samsung_washer_softener_quantity", "softener_quantity", "Less", { friendly_name: "Washing machine Softener quantity", options: ["Less", "Standard", "More"] });
+add("ltwm", "switch.samsung_washer_auto_detergent", "auto_detergent", "on", { friendly_name: "Washing machine Auto detergent" });
+add("ltwm", "switch.samsung_washer_auto_softener", "auto_softener", "on", { friendly_name: "Washing machine Auto softener" });
+add("ltwm", "binary_sensor.samsung_washer_detergent_low", "detergent_low", "on", { device_class: "problem" });
+for (const id of ["select.samsung_washer_cycle", "select.samsung_washer_wash_temperature", "select.samsung_washer_spin_speed",
+  "select.samsung_washer_rinse_cycles", "select.samsung_washer_detergent_quantity", "select.samsung_washer_softener_quantity",
+  "switch.samsung_washer_auto_detergent", "switch.samsung_washer_auto_softener"]) ltSetting(id);
 
 // Same dishwasher, switched on and waiting for a program: the options are shown.
 const ready = structuredClone(states);
@@ -567,6 +595,17 @@ await render(
     ...NEW.flatMap(([file, device, config = {}]) => ["light", "dark"].map((theme) => ({
       file: theme === "light" ? file : `${file}-dark`, type: "smart-appliance-card", device, theme, width: 460, config,
     }))),
+    // LocalThings washer (#137): program options, the Settings button, then the Settings window open.
+    ...["light", "dark"].flatMap((theme) => [
+      { file: theme === "light" ? "samsung-washer-options" : "samsung-washer-options-dark", type: "smart-appliance-card", device: "ltwm", theme, width: 460, config: {} },
+      {
+        file: theme === "light" ? "samsung-washer-settings" : "samsung-washer-settings-dark", type: "smart-appliance-card", device: "ltwm", theme, width: 460, config: {},
+        after: async (page) => {
+          await page.locator("smart-appliance-card [data-action='settings']").click();
+          await page.mouse.move(0, 0);
+        },
+      },
+    ]),
     // The fridge with entities of your own: a forced power sensor, a sensor chip, and the Commands section.
     ...["light", "dark"].map((theme) => ({
       file: theme === "light" ? "fridge-own-entities" : "fridge-own-entities-dark", type: "smart-appliance-card", device: "fr", theme, width: 460,

@@ -576,6 +576,93 @@ test("LocalThings washer: cycle select keyed by its table, progress step, pause,
   assert.equal(hcNormState("localthings", "active", "delaywash"), "delayedstart");
 });
 
+// LocalThings washer with auto dosing (#137): program options and settings both `config`, water meter, dosing alerts.
+const localWasher = (machine = "idle", extra = []) =>
+  device("localthings", { manufacturer: "Samsung", model: "WW11BB944", name: "Samsung Washer (WW11BB944)" }, [
+    ["sensor.washer_machine_state", machine, { options: ["idle", "active", "pause"] }, { translation_key: "machine_state" }],
+    ["select.washer_cycle", "1C", { options: ["1B", "1C"] }, { translation_key: "washer_cycle_table_02", entity_category: "config" }],
+    ["switch.washer_power", "on", {}, { translation_key: "power_switch" }],
+    ["button.washer_start", "unknown", {}, { translation_key: "start" }],
+    ["select.washer_wash_temperature", "40", { options: ["cold", "40", "60"] }, { translation_key: "wash_temperature", entity_category: "config" }],
+    ["select.washer_spin_speed", "1200", { options: ["800", "1200"] }, { translation_key: "spin_speed", entity_category: "config" }],
+    ["select.washer_rinse_cycles", "2", { options: ["1", "2", "3"] }, { translation_key: "rinse_cycles", entity_category: "config" }],
+    ["switch.washer_pre_wash", "off", {}, { translation_key: "pre_wash" }],
+    ["switch.washer_bubble_soak", "on", {}, { translation_key: "bubble_soak" }],
+    ["select.washer_detergent_quantity", "Standard", { options: ["Less", "Standard", "More"] }, { translation_key: "detergent_quantity", entity_category: "config" }],
+    ["select.washer_softener_quantity", "Standard", { options: ["Less", "Standard", "More"] }, { translation_key: "softener_quantity", entity_category: "config" }],
+    ["switch.washer_auto_detergent", "on", {}, { translation_key: "auto_detergent", entity_category: "config" }],
+    ["sensor.washer_water_consumption", "1200.5", { device_class: "water", unit_of_measurement: "L", state_class: "total_increasing" }, { translation_key: "water_liters" }],
+    ["binary_sensor.washer_detergent_low", "off", { device_class: "problem" }, { translation_key: "detergent_low" }],
+    ["binary_sensor.washer_softener_low", "off", { device_class: "problem" }, { translation_key: "softener_low" }],
+    ["sensor.washer_alarm_code", "none", {}, { translation_key: "alarm_code", entity_category: "diagnostic" }],
+    ...extra,
+  ]);
+
+test("LocalThings washer (#137): program options inline, dosing and other settings in the Settings window", async () => {
+  const hass = localWasher();
+  const { card, html } = render(hass);
+  for (const id of ["select.washer_wash_temperature", "select.washer_spin_speed", "select.washer_rinse_cycles"]) {
+    assert.match(html, new RegExp(`data-select="${id}"`), `${id} is a program option`);
+  }
+  assert.match(html, /data-toggle="switch.washer_pre_wash"/);
+  assert.match(html, /data-toggle="switch.washer_bubble_soak"/);
+  assert.doesNotMatch(html, /washer_detergent_quantity|washer_auto_detergent/, "settings stay out of the options");
+  assert.doesNotMatch(html, /data-select="select.washer_cycle"[^>]*>[\s\S]*data-select="select.washer_cycle"/, "the cycle picker is not repeated");
+  assert.match(html, /data-action="settings"/);
+  assert.doesNotMatch(html, /role="dialog"/);
+
+  card._onClick({ composedPath: () => [{ dataset: { action: "settings" } }] });
+  const open = card.shadowRoot.innerHTML;
+  const sheet = open.slice(open.indexOf('role="dialog"'));
+  assert.match(sheet, /data-select="select.washer_detergent_quantity"/);
+  assert.match(sheet, /data-select="select.washer_softener_quantity"/);
+  assert.match(sheet, /data-toggle="switch.washer_auto_detergent"/);
+  assert.doesNotMatch(sheet, /washer_wash_temperature|washer_cycle"|washer_power/, "only settings in the window");
+  card._onChange({ target: { dataset: { select: "select.washer_detergent_quantity" }, value: "More", blur() {} } });
+  await new Promise((r) => setTimeout(r));
+  assert.deepEqual(plain(hass.calls.at(-1)), ["select", "select_option", { entity_id: "select.washer_detergent_quantity", option: "More" }]);
+
+  card._onClick({ composedPath: () => [{ dataset: { action: "settings_close" } }] });
+  assert.doesNotMatch(card.shadowRoot.innerHTML, /role="dialog"/);
+  // Leaving the page closes it.
+  card._onClick({ composedPath: () => [{ dataset: { action: "settings" } }] });
+  card.disconnectedCallback();
+  card.hass = hass;
+  assert.doesNotMatch(card.shadowRoot.innerHTML, /role="dialog"/);
+  // Hidden with show_settings: false, and while a cycle runs.
+  assert.doesNotMatch(render(localWasher(), { show_settings: false }).html, /data-action="settings"/);
+  assert.doesNotMatch(render(localWasher("active")).html, /data-action="settings"/);
+});
+
+test("LocalThings washer (#137): dosing alerts, alarm codes, and the water a cycle used", async () => {
+  const hass = localWasher("idle");
+  assert.doesNotMatch(render(hass).html, /Detergent low|Softener low|Alarm:/);
+  hass.states["binary_sensor.washer_detergent_low"] = st("on", { device_class: "problem" });
+  hass.states["binary_sensor.washer_softener_low"] = st("on", { device_class: "problem" });
+  hass.states["sensor.washer_alarm_code"] = st("DispenserOpen, DoorA_Opened");
+  const html = render(hass).html;
+  assert.match(html, /Detergent low/);
+  assert.match(html, /Softener low/);
+  assert.match(html, /Alarm: Dispenser open, Door a opened/);
+
+  const now = Date.now() / 1000;
+  const calls = [];
+  const washing = localWasher("active");
+  washing.callWS = (msg) => {
+    calls.push(msg);
+    return Promise.resolve({
+      "sensor.washer_machine_state": [{ s: "idle", lu: now - 9000 }, { s: "active", lu: now - 3600 }],
+      "sensor.washer_water_consumption": [{ s: "1150", lu: now - 7200 }, { s: "1180", lu: now - 1800 }],
+    });
+  };
+  const { card } = render(washing);
+  await new Promise((r) => setTimeout(r));
+  const m = card.shadowRoot.innerHTML.match(/mdi:water"><\/ha-icon>([^<]*)/);
+  assert.equal(m?.[1].trim(), "This cycle: 51 L");
+  assert.deepEqual([...calls[0].entity_ids], ["sensor.washer_machine_state", "sensor.washer_water_consumption"]);
+  assert.doesNotMatch(render(localWasher("active"), { show_water: false }).html, /mdi:water"/);
+});
+
 test("Whirlpool: washer cycle steps run, no controls, brand option for a Maytag", () => {
   const hass = device("whirlpool", { manufacturer: "Whirlpool" }, [
     ["sensor.washer_state", "cycle_spinning", {}, { translation_key: "washer_state" }],

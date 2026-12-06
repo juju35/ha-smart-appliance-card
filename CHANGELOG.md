@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.18.0 - 2026-12-06
+
+### Features
+- **LocalThings washers and dryers: more of the appliance on the card** ([#137](https://github.com/juju35/ha-smart-appliance-card/issues/137), thanks @PetitBird): wash temperature, spin speed, rinse cycles, soil level and dry level, which LocalThings files as settings, are now program options next to pre-wash, intensive and bubble soak.
+- **Settings window**: the appliance's other settings — detergent and softener quantities, water hardness, auto dosing, sounds, lights… — open from a **Settings** button on the *Options* title, at the top of the card, instead of crowding it. The veil, the close button or Escape close it, and so does leaving the page; `show_settings: false` hides the button.
+- **Water per cycle**: with a water meter on the appliance (LocalThings' water consumption, or any sensor set as `entities.water`), a chip next to the energy shows *This cycle: 48 L*, then *Last cycle: 52 L*; `show_water: false` hides it.
+- Alerts: *Detergent low* and *Softener low* (LocalThings auto dosing), and the alarm codes the appliance reports (*Alarm: Dispenser open*).
+
 ## 2.17.0 - 2026-12-02
 
 ### Features

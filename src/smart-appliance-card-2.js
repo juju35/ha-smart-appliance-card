@@ -5,7 +5,7 @@ import { HC_BRANDS, HC_COLD, HC_KINDS, HC_OVERRIDABLE, HC_PLATFORMS, HC_ROLES } 
 import { HomeConnectDishwasherCard, HomeConnectWasherCard, SmartApplianceCard } from "./shadow-dom-patching.js";
 import { HomeConnectDishwasherMiniCard, HomeConnectWasherMiniCard, SmartApplianceMiniCard } from "./mini-cards.js";
 
-export var HC_EDITOR_DEFAULTS = { illustration: true, illustration_theme: 'auto', show_title: true, show_subtitle: true, show_program: true, show_controls: true, show_options: true, show_alerts: true, show_power: true, show_energy: true, zoom: true };
+export var HC_EDITOR_DEFAULTS = { illustration: true, illustration_theme: 'auto', show_title: true, show_subtitle: true, show_program: true, show_controls: true, show_options: true, show_alerts: true, show_power: true, show_energy: true, show_water: true, show_settings: true, zoom: true };
 
 export class HomeConnectCardEditor extends HTMLElement {
   setConfig(config) {
@@ -35,7 +35,7 @@ export class HomeConnectCardEditor extends HTMLElement {
     var domains = { operation_state: 'sensor', door: ['sensor', 'binary_sensor'], progress: 'sensor', finish_time: 'sensor',
       selected_program: 'select', active_program: ['select', 'sensor'], power: 'switch', stop: 'button',
       pause: 'button', resume: 'button', remote_start: 'binary_sensor', remote_control: 'binary_sensor', connectivity: 'binary_sensor',
-      salt: ['sensor', 'binary_sensor'], rinse_aid: ['sensor', 'binary_sensor'], energy: 'sensor', watts: 'sensor' };
+      salt: ['sensor', 'binary_sensor'], rinse_aid: ['sensor', 'binary_sensor'], energy: 'sensor', water: 'sensor', watts: 'sensor' };
     // Pause / resume only exist on washers, salt / rinse aid only on dishwashers.
     var only = { pause: 'washer', resume: 'washer', salt: 'dishwasher', rinse_aid: 'dishwasher' };
     var roles = HC_OVERRIDABLE.filter((r) => !only[r] || !kind || only[r] === kind);
@@ -71,6 +71,8 @@ export class HomeConnectCardEditor extends HTMLElement {
           { name: 'show_alerts', selector: { boolean: {} } },
           { name: 'show_power', selector: { boolean: {} } },
           { name: 'show_energy', selector: { boolean: {} } },
+          { name: 'show_water', selector: { boolean: {} } },
+          { name: 'show_settings', selector: { boolean: {} } },
         ].concat(this.mini || /-mini-card$/.test(this._config.type || '') ? [{ name: 'zoom', selector: { boolean: {} } }] : []),
       },
       // "Too warm" thresholds of the cold appliances.

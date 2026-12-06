@@ -69,6 +69,8 @@ export var hcMini = (Base) => class extends Base {
     this._zoomed = on;
     // The compact view doesn't show the delay row: a start time chosen unfolded is dropped on folding.
     if (!on) this._delayAt = null;
+    // Nor the Settings window.
+    if (!on) this._settingsOpen = false;
     this._update();
     // Masonry and sections lay the card out again at its new height.
     this.dispatchEvent(new CustomEvent('iron-resize', { bubbles: true, composed: true }));

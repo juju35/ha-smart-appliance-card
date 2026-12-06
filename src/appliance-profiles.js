@@ -90,6 +90,8 @@ export var HC_COMMON_ROLES = {
   light: { domain: 'light', keys: ['cooking_lighting', 'light', 'oven_light'], test: () => true },
   // The appliance's energy meter (kWh / Wh, total_increasing): what a cycle used.
   energy: { domain: 'sensor', keys: ['energy', 'energy_consumption', 'total_energy'], test: (s) => s.attributes.device_class === 'energy' },
+  // Its water meter (L, m³…, total_increasing): what a cycle used, next to its energy (#137).
+  water: { domain: 'sensor', keys: ['water_liters', 'water_consumption', 'total_water'], test: (s) => s.attributes.device_class === 'water' },
   // What the appliance draws now (W / kW), and its child lock (a setting: it stays among the option switches too).
   watts: { domain: 'sensor', keys: ['power', 'power_consumption', 'current_power'], test: (s) => s.attributes.device_class === 'power' },
   child_lock: { domain: 'switch', keys: ['child_lock', 'switch_child_lock'] },
@@ -209,6 +211,11 @@ export var HC_PLATFORM_ROLES = {
     power: { domain: 'switch', keys: ['power_switch'] },
     remote_start: { domain: 'binary_sensor', keys: ['remote_control'] },
     door: { domain: 'binary_sensor', keys: ['door_open', 'door'], test: hcIsDoor },
+    // Washers with auto dosing: on while the detergent or the softener tank runs low; the alarm codes the appliance
+    // reports (a diagnostic sensor, `none` when clear: DispenserOpen…) (#137).
+    detergent_low: { domain: 'binary_sensor', keys: ['detergent_low'] },
+    softener_low: { domain: 'binary_sensor', keys: ['softener_low'] },
+    alarm_code: { domain: 'sensor', keys: ['alarm_code'] },
   },
   // hOn (gvigroux/hon): Haier, Candy and Hoover appliances through the hOn cloud. Its entities are named after the
   // appliance ("Washing Machine Mode"), only some have a translation key, none has a start or stop button (programs
@@ -332,9 +339,9 @@ export function hcPlatform(list) {
 }
 
 export var HC_OVERRIDABLE = ['operation_state', 'door', 'progress', 'finish_time', 'selected_program',
-  'active_program', 'power', 'stop', 'pause', 'resume', 'remote_start', 'remote_control', 'connectivity', 'salt', 'rinse_aid', 'energy', 'watts'];
+  'active_program', 'power', 'stop', 'pause', 'resume', 'remote_start', 'remote_control', 'connectivity', 'salt', 'rinse_aid', 'energy', 'water', 'watts'];
 // Every role, overridable or not.
-export var HC_ALL_ROLES = HC_OVERRIDABLE.concat(['bean_container', 'water_tank', 'drip_tray', 'descale', 'clean', 'idos_1', 'idos_2', 'program', 'phase', 'remaining', 'start_in', 'finish_in', 'delay', 'elapsed',
+export var HC_ALL_ROLES = HC_OVERRIDABLE.concat(['bean_container', 'water_tank', 'drip_tray', 'descale', 'clean', 'idos_1', 'idos_2', 'detergent_low', 'softener_low', 'alarm_code', 'program', 'phase', 'remaining', 'start_in', 'finish_in', 'delay', 'elapsed',
   'total', 'operation', 'start'], Object.keys(HC_COMMON_ROLES).filter((r) => HC_OVERRIDABLE.indexOf(r) < 0));
 
 // Registry entries grouped by device, built once per `hass.entities` object (it only changes with the registry).
@@ -362,7 +369,10 @@ export function hcDeviceEntities(hass, deviceId) {
 // the result only depends on the registry and on which entities have a state yet (hence the
 // count guard), not on the states themselves, so it isn't redone on every state change.
 export var hcRoleIndex = new WeakMap();
-export var HC_NO_ROLES = { count: 0, platform: 'home_connect', roles: {}, switches: [], selects: [] };
+export var HC_NO_ROLES = { count: 0, platform: 'home_connect', roles: {}, switches: [], selects: [], settings: [] };
+// LocalThings files a washer's or dryer's program options (temperature, spin, rinses, soil, dry level) as settings
+// (entity_category `config`), like its true settings (dosing, sounds, lights): those are program options all the same (#137).
+export var HC_LT_PROGRAM_OPTIONS = /^(wash_temperature|spin_speed|rinse_cycles|soil_level|(washer_|dryer_)?dry_level|dry_time|combo_dry_temperature|drying_temperature|dryer_temperature)$/;
 export function hcDeviceRoles(hass, deviceId) {
   if (!hass?.entities || !deviceId) return HC_NO_ROLES;
   var byDevice = hcRoleIndex.get(hass.entities);
@@ -379,16 +389,21 @@ export function hcDeviceRoles(hass, deviceId) {
   // (the On/Off button) when the appliance has only two power states; with more, there is no switch and the select
   // stays, as the only way to set them.
   var powerDup = (e) => e.translation_key === 'select_power_state' && Boolean(roles.power);
+  var ltSetting = (e) => platform === 'localthings' && e.entity_category === 'config' && !HC_LT_PROGRAM_OPTIONS.test(e.translation_key || '');
   var opts = platform === 'home_connect' ? list : list.filter((e) => e.entity_category !== 'diagnostic' &&
     (platform !== 'homeconnect_ws' || (e.entity_category !== 'config' && HC_NOT_OPTIONS.indexOf(e.translation_key) < 0 && !powerDup(e))) &&
-    (platform !== 'localthings' || e.entity_category !== 'config'));
-  var ids = opts.map((e) => e.entity_id).filter((id) => !(id.indexOf('select.') === 0 && HC_SETPOINT_SELECT.test(hass.entities[id]?.translation_key || id)));
+    !ltSetting(e));
+  var noSetpoint = (id) => !(id.indexOf('select.') === 0 && HC_SETPOINT_SELECT.test(hass.entities[id]?.translation_key || id));
+  var ids = opts.map((e) => e.entity_id).filter(noSetpoint);
+  // LocalThings' settings (dosing, sounds, lights…): drop-downs and switches of the Settings window (#137).
+  var settings = list.filter((e) => ltSetting(e) && /^(select|switch)\./.test(e.entity_id)).map((e) => e.entity_id).filter(noSetpoint);
   cached = {
     count: list.length,
     platform: platform,
     roles: roles,
     switches: ids.filter((id) => id.indexOf('switch.') === 0),
     selects: ids.filter((id) => id.indexOf('select.') === 0),
+    settings: settings,
     temps: hcTempIds(hass, list),
     doors: hcDoorIds(hass, list),
     zones: hcZoneIds(hass, list),
