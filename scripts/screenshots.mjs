@@ -474,26 +474,26 @@ const ws = `window.__ws = async (msg) => {
 // LocalThings washer, idle, switched on (#137): its program options (filed as settings by LocalThings) in the Options
 // section, its dosing settings in the Settings window, the detergent running low.
 const ltSetting = (id) => { entities[id].entity_category = "config"; };
-add("ltwm", "sensor.samsung_washer_machine_state", "machine_state", "idle", { options: ["idle", "active", "pause"] });
-add("ltwm", "select.samsung_washer_cycle", "washer_cycle_table_02", "Cotton", { friendly_name: "Washing machine Cycle", options: ["Cotton", "Eco 40-60", "Synthetics", "Quick wash"] });
-add("ltwm", "switch.samsung_washer_power", "power_switch", "on");
-add("ltwm", "button.samsung_washer_start", "start", "unknown");
-add("ltwm", "binary_sensor.samsung_washer_remote_control", "remote_control", "on", { device_class: "connectivity" });
-add("ltwm", "binary_sensor.samsung_washer_door", "door_open", "off", { device_class: "door" });
-add("ltwm", "select.samsung_washer_wash_temperature", "wash_temperature", "40 °C", { friendly_name: "Washing machine Wash temperature", options: ["Cold", "20 °C", "40 °C", "60 °C"] });
-add("ltwm", "select.samsung_washer_spin_speed", "spin_speed", "1200", { friendly_name: "Washing machine Spin speed", options: ["800", "1200", "1400"] });
-add("ltwm", "select.samsung_washer_rinse_cycles", "rinse_cycles", "2", { friendly_name: "Washing machine Rinse cycles", options: ["1", "2", "3"] });
-add("ltwm", "switch.samsung_washer_pre_wash", "pre_wash", "off", { friendly_name: "Washing machine Pre-wash" });
-add("ltwm", "switch.samsung_washer_intensive", "intensive", "off", { friendly_name: "Washing machine Intensive" });
-add("ltwm", "switch.samsung_washer_bubble_soak", "bubble_soak", "on", { friendly_name: "Washing machine Bubble soak" });
-add("ltwm", "select.samsung_washer_detergent_quantity", "detergent_quantity", "Standard", { friendly_name: "Washing machine Detergent quantity", options: ["Less", "Standard", "More"] });
-add("ltwm", "select.samsung_washer_softener_quantity", "softener_quantity", "Less", { friendly_name: "Washing machine Softener quantity", options: ["Less", "Standard", "More"] });
-add("ltwm", "switch.samsung_washer_auto_detergent", "auto_detergent", "on", { friendly_name: "Washing machine Auto detergent" });
-add("ltwm", "switch.samsung_washer_auto_softener", "auto_softener", "on", { friendly_name: "Washing machine Auto softener" });
-add("ltwm", "binary_sensor.samsung_washer_detergent_low", "detergent_low", "on", { device_class: "problem" });
-for (const id of ["select.samsung_washer_cycle", "select.samsung_washer_wash_temperature", "select.samsung_washer_spin_speed",
-  "select.samsung_washer_rinse_cycles", "select.samsung_washer_detergent_quantity", "select.samsung_washer_softener_quantity",
-  "switch.samsung_washer_auto_detergent", "switch.samsung_washer_auto_softener"]) ltSetting(id);
+add("ltwm", "sensor.ww11_washer_machine_state", "machine_state", "idle", { options: ["idle", "active", "pause"] });
+add("ltwm", "select.ww11_washer_cycle", "washer_cycle_table_02", "Cotton", { friendly_name: "Washing machine Cycle", options: ["Cotton", "Eco 40-60", "Synthetics", "Quick wash"] });
+add("ltwm", "switch.ww11_washer_power", "power_switch", "on");
+add("ltwm", "button.ww11_washer_start", "start", "unknown");
+add("ltwm", "binary_sensor.ww11_washer_remote_control", "remote_control", "on", { device_class: "connectivity" });
+add("ltwm", "binary_sensor.ww11_washer_door", "door_open", "off", { device_class: "door" });
+add("ltwm", "select.ww11_washer_wash_temperature", "wash_temperature", "40 °C", { friendly_name: "Washing machine Wash temperature", options: ["Cold", "20 °C", "40 °C", "60 °C"] });
+add("ltwm", "select.ww11_washer_spin_speed", "spin_speed", "1200", { friendly_name: "Washing machine Spin speed", options: ["800", "1200", "1400"] });
+add("ltwm", "select.ww11_washer_rinse_cycles", "rinse_cycles", "2", { friendly_name: "Washing machine Rinse cycles", options: ["1", "2", "3"] });
+add("ltwm", "switch.ww11_washer_pre_wash", "pre_wash", "off", { friendly_name: "Washing machine Pre-wash" });
+add("ltwm", "switch.ww11_washer_intensive", "intensive", "off", { friendly_name: "Washing machine Intensive" });
+add("ltwm", "switch.ww11_washer_bubble_soak", "bubble_soak", "on", { friendly_name: "Washing machine Bubble soak" });
+add("ltwm", "select.ww11_washer_detergent_quantity", "detergent_quantity", "Standard", { friendly_name: "Washing machine Detergent quantity", options: ["Less", "Standard", "More"] });
+add("ltwm", "select.ww11_washer_softener_quantity", "softener_quantity", "Less", { friendly_name: "Washing machine Softener quantity", options: ["Less", "Standard", "More"] });
+add("ltwm", "switch.ww11_washer_auto_detergent", "auto_detergent", "on", { friendly_name: "Washing machine Auto detergent" });
+add("ltwm", "switch.ww11_washer_auto_softener", "auto_softener", "on", { friendly_name: "Washing machine Auto softener" });
+add("ltwm", "binary_sensor.ww11_washer_detergent_low", "detergent_low", "on", { device_class: "problem" });
+for (const id of ["select.ww11_washer_cycle", "select.ww11_washer_wash_temperature", "select.ww11_washer_spin_speed",
+  "select.ww11_washer_rinse_cycles", "select.ww11_washer_detergent_quantity", "select.ww11_washer_softener_quantity",
+  "switch.ww11_washer_auto_detergent", "switch.ww11_washer_auto_softener"]) ltSetting(id);
 
 // Same dishwasher, switched on and waiting for a program: the options are shown.
 const ready = structuredClone(states);
