@@ -84,7 +84,7 @@ export var hcIsDoor = (s) => s.attributes.device_class === 'door' || s.attribute
 export var hcIsTimestamp = (s) => s.attributes.device_class === 'timestamp';
 export var HC_COMMON_ROLES = {
   boost: { domain: 'switch', keys: ['refrigerator_super_mode', 'freezer_super_mode', 'supercooling', 'superfreezing', 'power_cool',
-    'power_freeze', 'rapid_freeze', 'express_mode', 'express_fridge', 'super_cool', 'super_frost'] },
+    'power_freeze', 'rapid_freeze', 'express_mode', 'express_fridge', 'super_cool', 'super_frost', 'rapid_fridge', 'rapid_freezing'] },
   fan: { domain: 'fan', keys: ['fan', 'hood', 'fan_speed'], test: () => true },
   venting: { domain: 'select', keys: ['venting_level'] },
   light: { domain: 'light', keys: ['cooking_lighting', 'light', 'oven_light'], test: () => true },
@@ -389,13 +389,16 @@ export function hcDeviceRoles(hass, deviceId) {
   // (the On/Off button) when the appliance has only two power states; with more, there is no switch and the select
   // stays, as the only way to set them.
   var powerDup = (e) => e.translation_key === 'select_power_state' && Boolean(roles.power);
-  var ltSetting = (e) => platform === 'localthings' && e.entity_category === 'config' && !HC_LT_PROGRAM_OPTIONS.test(e.translation_key || '');
+  // Its super modes (rapid fridge, rapid freezing) are `config` too: they stay among the switches the card offers.
+  var ltSetting = (e) => platform === 'localthings' && e.entity_category === 'config' && !HC_LT_PROGRAM_OPTIONS.test(e.translation_key || '') &&
+    HC_COMMON_ROLES.boost.keys.indexOf(e.translation_key) < 0;
   var opts = platform === 'home_connect' ? list : list.filter((e) => e.entity_category !== 'diagnostic' &&
     (platform !== 'homeconnect_ws' || (e.entity_category !== 'config' && HC_NOT_OPTIONS.indexOf(e.translation_key) < 0 && !powerDup(e))) &&
     !ltSetting(e));
   var noSetpoint = (id) => !(id.indexOf('select.') === 0 && HC_SETPOINT_SELECT.test(hass.entities[id]?.translation_key || id));
   var ids = opts.map((e) => e.entity_id).filter(noSetpoint);
-  // LocalThings' settings (dosing, sounds, lights…): drop-downs and switches of the Settings window (#137).
+  // LocalThings' settings (dosing, sounds, lights…): drop-downs and switches of the Settings window (#137), which only
+  // laundry appliances offer (the card draws it from them).
   var settings = list.filter((e) => ltSetting(e) && /^(select|switch)\./.test(e.entity_id)).map((e) => e.entity_id).filter(noSetpoint);
   cached = {
     count: list.length,
@@ -667,6 +670,12 @@ export function hcBrand(dev, option) {
 
 // Fallback label for a Home Connect enum value when HA has no translation for it:
 // "laundry_care_washer_enum_type_spin_speed_r_p_m_1200" → "1200 rpm".
+// An appliance's alarm code as words: `DispenserOpen` → "Dispenser open", `DoorA_Opened` → "Door A opened" (#137).
+export function hcAlarmText(code) {
+  var words = String(code || '').replace(/_/g, ' ').replace(/([a-z0-9])([A-Z])/g, '$1 $2').trim().split(/\s+/);
+  return words.map((w, i) => (w.length === 1 ? w.toUpperCase() : i === 0 ? w.charAt(0).toUpperCase() + w.slice(1).toLowerCase() : w.toLowerCase())).join(' ');
+}
+
 export function hcHumanize(value) {
   var v = String(value || '');
   var m = v.match(/_g_c_(\d+)$/);

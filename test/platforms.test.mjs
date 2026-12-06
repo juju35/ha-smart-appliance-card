@@ -550,6 +550,7 @@ test("LocalThings oven: a timed cook shows its progress, finish is held, setting
   assert.match(ready, /data-select="select.samsung_oven_mode"/);
   assert.match(ready, /data-toggle="switch.samsung_oven_lamp"/);
   assert.doesNotMatch(ready, /switch.samsung_oven_sound/, "config switches are settings, not options");
+  assert.doesNotMatch(ready, /data-action="settings"/, "the Settings window is for washers and dryers only (#137)");
 });
 
 test("LocalThings washer: cycle select keyed by its table, progress step, pause, resume with Start", async () => {
@@ -643,7 +644,7 @@ test("LocalThings washer (#137): dosing alerts, alarm codes, and the water a cyc
   const html = render(hass).html;
   assert.match(html, /Detergent low/);
   assert.match(html, /Softener low/);
-  assert.match(html, /Alarm: Dispenser open, Door a opened/);
+  assert.match(html, /Alarm: Dispenser open, Door A opened/);
 
   const now = Date.now() / 1000;
   const calls = [];
@@ -661,6 +662,44 @@ test("LocalThings washer (#137): dosing alerts, alarm codes, and the water a cyc
   assert.equal(m?.[1].trim(), "This cycle: 51 L");
   assert.deepEqual([...calls[0].entity_ids], ["sensor.washer_machine_state", "sensor.washer_water_consumption"]);
   assert.doesNotMatch(render(localWasher("active"), { show_water: false }).html, /mdi:water"/);
+});
+
+test("LocalThings fridge (#137): no Settings window, its rapid fridge and rapid freezing switches are super modes", () => {
+  const hass = ltFridge();
+  hass.config = { unit_system: { temperature: "°C" } };
+  const add = (id, state, tk) => {
+    hass.states[id] = st(state);
+    hass.entities[id] = { entity_id: id, device_id: "a1", platform: "localthings", translation_key: tk, entity_category: "config" };
+  };
+  add("switch.fridge_rapid_fridge", "on", "rapid_fridge");
+  add("switch.fridge_rapid_freezing", "off", "rapid_freezing");
+  add("switch.fridge_vacation_mode", "off", "vacation_mode");
+  const html = render(hass).html;
+  assert.doesNotMatch(html, /data-action="settings"/);
+  assert.doesNotMatch(html, /fridge_vacation_mode/, "its other settings stay out of the card");
+  assert.match(html, /data-toggle="switch.fridge_rapid_fridge"/);
+  assert.match(html, /data-toggle="switch.fridge_rapid_freezing"/);
+  assert.match(html, /Super cooling/, "rapid fridge on: the fridge is at work");
+});
+
+test("Settings window (#137): Tab and Shift+Tab go round its own controls", () => {
+  const { card } = render(localWasher());
+  card._settingsOpen = true;
+  const focused = [];
+  const el = (name) => ({ name, focus() { focused.push(name); } });
+  const close = el("close"), qty = el("qty"), auto = el("auto"), behind = el("start");
+  card.shadowRoot.querySelector = (sel) => (sel === ".sheet" ? { querySelectorAll: () => [close, qty, auto] } : null);
+  const tab = (shiftKey, active) => {
+    card.shadowRoot.activeElement = active;
+    let prevented = false;
+    card._trapFocus({ key: "Tab", shiftKey, preventDefault() { prevented = true; } });
+    return prevented;
+  };
+  assert.equal(tab(false, auto), true);
+  assert.equal(tab(true, close), true);
+  assert.equal(tab(false, behind), true);
+  assert.deepEqual(focused, ["close", "auto", "close"]);
+  assert.equal(tab(false, qty), false, "inside, the browser moves on by itself");
 });
 
 test("Whirlpool: washer cycle steps run, no controls, brand option for a Maytag", () => {

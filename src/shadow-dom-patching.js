@@ -6,7 +6,7 @@
 // A custom element (ha-icon, ha-card…) may set attributes on itself (a style, a state): it only loses those the
 // previous render gave it (hcTplAttrs) and are no longer in this one.
 import { HC_CYCLE_ACTIVE, HC_CYCLE_HISTORY, HC_CYCLE_REFRESH, HC_DOOR_GRACE, HC_DOOR_HISTORY, HC_ERROR_TIMEOUT, HC_NO_POWER_OFF, HC_RETRYABLE, HC_RETRY_DELAY, hcCycleEnergy, hcDelay, hcErrText, hcEsc, hcLang, hcLocale, hcNoPowerOff, hcSince, hcT } from "./i18n-helpers.js";
-import { HC_ALERT_ON, HC_ALL_ROLES, HC_ART, HC_ART_OPEN, HC_BRAND_LOGOS, HC_CMD_PRESS, HC_CMD_SELECTS, HC_CMD_TOGGLES, HC_COLD, HC_CUSTOM_ALERT_ON, HC_FREEZER_WORDS, HC_HOT, HC_OPERATION_OPTIONS, HC_PROFILES, HC_PX, HC_STATE_COLORS, HC_TOO_WARM, hcBrand, hcChip, hcCustomAlerts, hcDeviceRoles, hcFindDevice, hcFocusKey, hcHumanize, hcKindOf, hcMinutes, hcNormState, hcOwnEntities, hcPicture, hcRows, hcTempPairs } from "./appliance-profiles.js";
+import { HC_ALERT_ON, hcAlarmText, HC_ALL_ROLES, HC_ART, HC_ART_OPEN, HC_BRAND_LOGOS, HC_CMD_PRESS, HC_CMD_SELECTS, HC_CMD_TOGGLES, HC_COLD, HC_CUSTOM_ALERT_ON, HC_FREEZER_WORDS, HC_HOT, HC_OPERATION_OPTIONS, HC_PROFILES, HC_PX, HC_STATE_COLORS, HC_TOO_WARM, hcBrand, hcChip, hcCustomAlerts, hcDeviceRoles, hcFindDevice, hcFocusKey, hcHumanize, hcKindOf, hcMinutes, hcNormState, hcOwnEntities, hcPicture, hcRows, hcTempPairs } from "./appliance-profiles.js";
 import { HC_BANNER_DROP, HC_BANNER_STYLE, HC_ICON_COLORS, HC_LAUNDRY, HC_SCENES, PILL_GAP_PX, PILL_GROUND_PX, hcIsNight } from "./illustrated-header.js";
 
 export var hcUid = 0;
@@ -110,6 +110,7 @@ export class HomeConnectBaseCard extends HTMLElement {
         }
       };
       this.shadowRoot.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Tab' && this._settingsOpen) this._trapFocus(ev);
         if (ev.key === 'Escape') {
           var a = this.shadowRoot.activeElement;
           if (this._settingsOpen && !(a && a.tagName === 'SELECT')) this._openSettings(false);
@@ -741,7 +742,7 @@ export class HomeConnectBaseCard extends HTMLElement {
       // The appliance's own alarm codes (LocalThings: DispenserOpen…), `none` when clear (#137).
       var alarm = this._val(ent.alarm_code);
       if (online && alarm && this._avail(ent.alarm_code) && alarm !== 'none') {
-        chips.push(hcChip('chip warn', 'mdi:alert-outline', hcEsc(this._t('alarm').replace('{a}', alarm.split(/,\s*/).map((a) => hcHumanize(a.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase())).join(', '))), ent.alarm_code));
+        chips.push(hcChip('chip warn', 'mdi:alert-outline', hcEsc(this._t('alarm').replace('{a}', alarm.split(/,\s*/).map(hcAlarmText).join(', '))), ent.alarm_code));
       }
       chips = chips.concat(this._customAlerts());
     }
@@ -764,7 +765,8 @@ export class HomeConnectBaseCard extends HTMLElement {
     // Program options: selects (temperature, spin…) and switches (intensive zone, hygiene…).
     var optionsHtml = '', optPx = 0;
     // Options can't be changed once a program runs, so they're only shown before starting.
-    var settingIds = c.show_settings && online && powerOn && !running ? ent.settings.filter((id) => this._st(id)) : [];
+    // The Settings window is for washers and dryers (#137): other appliances keep their settings to themselves.
+    var settingIds = c.show_settings && online && powerOn && !running && HC_LAUNDRY.indexOf(kind) >= 0 ? ent.settings.filter((id) => this._st(id)) : [];
     if (!settingIds.length) this._settingsOpen = false;
     if ((c.show_options || settingIds.length) && online && powerOn && !running) {
       // Options the selected program doesn't support (or not loaded yet) stay visible, greyed out.
@@ -923,6 +925,20 @@ export class HomeConnectBaseCard extends HTMLElement {
         (ctl.selects ? `<div class="grid">${ctl.selects}</div>` : '') +
         (ctl.toggles ? `<div class="toggles">${ctl.toggles}</div>` : '') +
       '</div>';
+  }
+
+  // While the Settings window is open, Tab and Shift+Tab go round its own controls only: the rest of the card is under
+  // its veil.
+  _trapFocus(ev) {
+    var sheet = this.shadowRoot.querySelector?.('.sheet');
+    var items = sheet ? [...sheet.querySelectorAll('button:not([disabled]), select:not([disabled])')] : [];
+    if (!items.length) return;
+    var a = this.shadowRoot.activeElement, first = items[0], last = items[items.length - 1];
+    var inside = items.indexOf(a) >= 0;
+    if (ev.shiftKey ? (!inside || a === first) : (!inside || a === last)) {
+      ev.preventDefault();
+      (ev.shiftKey ? last : first).focus();
+    }
   }
 
   _openSettings(open) {
