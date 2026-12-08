@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.18.1 - 2026-12-08
+
+### Fixes
+- The illustrated header keeps its room behind the appliance on cards 301 to 360 px wide (a phone in portrait); it was dropped below 361 px. Only cards of 300 px or less show the appliance alone.
+
 ## 2.18.0 - 2026-12-06
 
 ### Features
