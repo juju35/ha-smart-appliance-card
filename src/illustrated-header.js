@@ -54,7 +54,7 @@ export function hcIsNight(hass, config) {
 
 // The banner, 90 px high on the full and the mini card, edge to edge at the top of the card (over its 12 px padding).
 // The room fills the right (at most 250 px, faded in on its left), the text sits on the wall colour at the left, and
-// the appliance (72 px high) stands on the floor strip. Narrow cards keep the appliance and drop the room.
+// the appliance (72 px high) stands on the floor strip. Cards of 300 px or less keep the appliance and drop the room.
 export var HC_BANNER_STYLE = '<style>' +
   '.banner { position: relative; flex: none; height: 90px; margin: -12px -12px 0; overflow: hidden;' +
     ' border-radius: var(--ha-card-border-radius, 12px) var(--ha-card-border-radius, 12px) 0 0;' +
@@ -105,7 +105,7 @@ export var HC_BANNER_STYLE = '<style>' +
   '.hc-swing { transform-box: view-box; animation: hc-flag 2s ease-in-out infinite; } .hc-swing.r { animation-direction: reverse; }' +
   '@keyframes hc-flag { 0%, 100% { transform: rotate(-14deg); } 50% { transform: rotate(14deg); } }' +
   '.banner.has-zoom .htext { right: 102px; }' +
-  '@container (max-width: 360px) { .banner .scene { display: none; } }' +
+  '@container (max-width: 300px) { .banner .scene { display: none; } }' +
   // A narrow card: a smaller appliance leaves the title and the whole pill their room.
   '@container hc-card (max-width: 260px) { .banner .bart, .banner .bart .picture { height: 56px; } .banner .bart { right: 4px; width: 47.7px; }' +
     ' .banner.has-zoom .bart { right: 34px; } .banner .htext { right: 58px; } .banner.has-zoom .htext { right: 86px; } }' +
