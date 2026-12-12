@@ -510,7 +510,15 @@ export class HomeConnectBaseCard extends HTMLElement {
     return hcCycleEnergy(h.rows[opId], h.rows[meterId], platform, Number(meter.state), now);
   }
 
-  _cycleEnergy(ent, platform) { return this._cycleUse(ent, platform, ent.energy); }
+  _cycleEnergy(ent, platform) {
+    // WashData's last cycle energy sensor (not an override): its value once the cycle is over, nothing while one runs.
+    if (platform === 'ha_washdata' && this._hass.entities?.[ent.energy]?.translation_key === 'last_cycle_energy') {
+      var v = Number(this._val(ent.energy));
+      var active = HC_CYCLE_ACTIVE.indexOf(hcNormState(platform, this._val(ent.operation_state))) >= 0;
+      return !active && this._avail(ent.energy) && Number.isFinite(v) ? { used: v, active: false } : null;
+    }
+    return this._cycleUse(ent, platform, ent.energy);
+  }
 
   // The water of the running or last cycle, next to its energy (#137).
   _waterChip(ent, platform) {
@@ -727,10 +735,13 @@ export class HomeConnectBaseCard extends HTMLElement {
     if (ent.door && ent.door.indexOf('binary_sensor.') === 0) door = door === 'on' ? 'open' : (door === 'off' ? 'closed' : undefined);
     // Finished but not emptied: the door chip turns into a reminder, with the time since the program ended.
     var waiting = c.show_alerts && online && state === 'finished' ? this._doorWaiting(ent, door) : null;
-    // WashData has no door of its own: its Clean state is the load still inside, since the state last changed.
+    // WashData has no door of its own: its Clean state is the load still inside, since the last cycle ended (its start
+    // plus its duration, kept over a restart), else since the state last changed.
     if (!waiting && c.show_alerts && online && r.platform === 'ha_washdata' && raw === 'clean' && !ent.door) {
-      var cleanSince = Date.parse(this._st(ent.operation_state)?.last_changed);
-      if (Number.isFinite(cleanSince)) waiting = new Date(cleanSince);
+      var cStart = this._avail(ent.cycle_start) ? Date.parse(this._val(ent.cycle_start)) : Number.NaN;
+      var cMins = mins(ent.cycle_duration);
+      var cleanSince = Number.isFinite(cStart) && cMins != null ? cStart + cMins * 60000 : Date.parse(this._st(ent.operation_state)?.last_changed);
+      if (Number.isFinite(cleanSince) && cleanSince <= Date.now()) waiting = new Date(cleanSince);
     }
     this._tickInfo = { finish: running ? finish : null, start: startAt, waiting: waiting, clockProgress: clockProgress };
     if (waiting) {

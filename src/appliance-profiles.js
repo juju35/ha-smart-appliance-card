@@ -249,8 +249,12 @@ export var HC_PLATFORM_ROLES = {
     pause: { domain: 'button', keys: ['pause_cycle'] },
     resume: { domain: 'button', keys: ['resume_cycle'] },
     stop: { domain: 'button', keys: ['force_end_cycle'] },
-    // Its running energy total, not the last cycle's (an energy sensor too).
-    energy: { domain: 'sensor', keys: ['energy_total'] },
+    // The last cycle's energy: its energy total only grows once a cycle is stored, after the state has left `running`,
+    // so the meter's increase over the cycle would always be 0.
+    energy: { domain: 'sensor', keys: ['last_cycle_energy'] },
+    // When the last cycle started and how long it ran: when it ended, for the Clean reminder (kept over a restart).
+    cycle_start: { domain: 'sensor', keys: ['last_cycle_start'] },
+    cycle_duration: { domain: 'sensor', keys: ['last_cycle_duration'] },
   },
 };
 export var HC_PLATFORMS = Object.keys(HC_PLATFORM_ROLES);
@@ -367,7 +371,7 @@ export var HC_OVERRIDABLE = ['operation_state', 'door', 'progress', 'finish_time
   'active_program', 'power', 'stop', 'pause', 'resume', 'remote_start', 'remote_control', 'connectivity', 'salt', 'rinse_aid', 'energy', 'water', 'watts'];
 // Every role, overridable or not.
 export var HC_ALL_ROLES = HC_OVERRIDABLE.concat(['bean_container', 'water_tank', 'drip_tray', 'descale', 'clean', 'idos_1', 'idos_2', 'detergent_low', 'softener_low', 'alarm_code', 'program', 'phase', 'remaining', 'start_in', 'finish_in', 'delay', 'elapsed',
-  'total', 'operation', 'start'], Object.keys(HC_COMMON_ROLES).filter((r) => HC_OVERRIDABLE.indexOf(r) < 0));
+  'total', 'operation', 'start', 'cycle_start', 'cycle_duration'], Object.keys(HC_COMMON_ROLES).filter((r) => HC_OVERRIDABLE.indexOf(r) < 0));
 
 // Registry entries grouped by device, built once per `hass.entities` object (it only changes with the registry).
 export var hcRegistryIndex = new WeakMap();
@@ -419,7 +423,7 @@ export function hcDeviceRoles(hass, deviceId) {
     HC_COMMON_ROLES.boost.keys.indexOf(e.translation_key) < 0;
   var opts = platform === 'home_connect' ? list : list.filter((e) => e.entity_category !== 'diagnostic' &&
     (platform !== 'homeconnect_ws' || (e.entity_category !== 'config' && HC_NOT_OPTIONS.indexOf(e.translation_key) < 0 && !powerDup(e))) &&
-    !ltSetting(e));
+    !ltSetting(e) && !(platform === 'ha_washdata' && e.translation_key === 'program_select'));
   var noSetpoint = (id) => !(id.indexOf('select.') === 0 && HC_SETPOINT_SELECT.test(hass.entities[id]?.translation_key || id));
   var ids = opts.map((e) => e.entity_id).filter(noSetpoint);
   // LocalThings' settings (dosing, sounds, lights…): drop-downs and switches of the Settings window (#137), which only
@@ -600,7 +604,7 @@ export function hcHonKind(list) {
 }
 
 // WashData: the type set in its options only shows in its state sensor's icon (tumble dryer, dishwasher, water pump,
-// else a washing machine); a washer-dryer has the washing machine's icon, told apart by its device name ("Washer dryer",
+// else a washing machine, also for any icon set by hand); a washer-dryer has the washing machine's icon, told apart by its device name ("Washer dryer",
 // "Lave-linge séchant"…), else set with `kind`. Its pumps are left out.
 export var HC_WASHDATA_ICONS = { 'mdi:tumble-dryer': 'dryer', 'mdi:dishwasher': 'dishwasher', 'mdi:washing-machine': 'washer' };
 export var HC_WASHER_DRYER_NAME = /(wash|lave|wasch|lava|was).*(dry|séch|sech|trock|secad|asciug|droog|droger)/i;
@@ -608,7 +612,9 @@ export function hcWashDataKind(hass, dev, list) {
   if (list.some((e) => e.translation_key === 'pump_runs_today')) return null;
   var state = list.find((e) => e.translation_key === 'washer_state');
   var icon = state && (hass.states[state.entity_id]?.attributes.icon || hass.entities[state.entity_id]?.icon);
-  var kind = HC_WASHDATA_ICONS[icon];
+  if (!state) return null;
+  // An icon set by hand hides WashData's: a washing machine, its default type, unless `kind` says otherwise.
+  var kind = HC_WASHDATA_ICONS[icon] || (icon === 'mdi:water-pump' ? null : 'washer');
   if (!kind) return null;
   return kind === 'washer' && HC_WASHER_DRYER_NAME.test(`${dev.name_by_user || ''} ${dev.name || ''}`) ? 'washer_dryer' : kind;
 }
@@ -677,7 +683,11 @@ export function hcFindDevice(hass, kind) {
   var found = hcFoundDevices.get(hass.devices);
   if (!found) hcFoundDevices.set(hass.devices, (found = {}));
   var key = kind || 'any';
-  var ok = (d) => (kind ? hcKindOf(hass, d) === kind : !!hcKindOf(hass, d));
+  // A WashData washer may be the washer-dryer asked for: it can't tell them apart for sure (`kind` decides on the card).
+  var ok = (d) => {
+    var k = hcKindOf(hass, d);
+    return kind ? k === kind || (kind === 'washer_dryer' && k === 'washer' && hcDeviceRoles(hass, d).platform === 'ha_washdata') : !!k;
+  };
   var id = found[key];
   if (id && hass.devices[id] && ok(id)) return id;
   if (id === null && Date.now() < found[`retry_${key}`]) return undefined;

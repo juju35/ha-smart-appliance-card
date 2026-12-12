@@ -1093,6 +1093,21 @@ test("WashData: a plug-monitored washing machine — type, state, phase, program
   assert.doesNotMatch(html, /title="WashData"/, "no WashData badge: it is not the appliance's brand");
   assert.match(render(hass, { brand: "bosch" }).html, /title="Bosch"/, "the brand option gives one");
   assert.equal(hcBrand(null, undefined), null);
+  assert.doesNotMatch(html, /select\.washer_cycle_program|Cycle program/, "its cycle-labelling select is no program option");
+  assert.doesNotMatch(html, /mdi:lightning-bolt"/, "no energy chip while a cycle runs: its total only grows once it is stored");
+});
+
+test("WashData: the last cycle's energy once it is over, and the Clean reminder from when it ended", () => {
+  const ended = Date.now() - 50 * 60000;
+  const hass = washdata("clean", "mdi:washing-machine", {}, [
+    ["sensor.washer_last_cycle_start", new Date(ended - 90 * 60000).toISOString(), { device_class: "timestamp" }, { translation_key: "last_cycle_start" }],
+    ["sensor.washer_last_cycle_duration", "90", { unit_of_measurement: "min", device_class: "duration" }, { translation_key: "last_cycle_duration" }],
+  ]);
+  // Restarted since: the state's last change says nothing of when the cycle ended.
+  hass.states["sensor.washer_state"].last_changed = new Date().toISOString();
+  const { card, html } = render(hass, { show_alerts: true, show_energy: true });
+  assert.match(html, /Last cycle: 0[.,]9 kWh/);
+  assert.equal(Math.round((Date.now() - card._tickInfo.waiting.getTime()) / 60000), 50, "50 min since the cycle ended");
 });
 
 test("WashData: pause and force end through its buttons, resume once paused", async () => {
@@ -1136,5 +1151,13 @@ test("WashData: dryer, dishwasher and washer-dryer told apart, pumps left out, k
   assert.equal(hcKindOf(washdata("idle", "mdi:washing-machine", { name: "Lave-linge séchant" }), "a1"), "washer_dryer");
   const pump = washdata("idle", "mdi:water-pump", {}, [["sensor.washer_pump_runs_today", "3", {}, { translation_key: "pump_runs_today" }]]);
   assert.equal(hcKindOf(pump, "a1"), null);
-  assert.match(render(washdata("running"), { kind: "washer_dryer" }).html, /mdi:washing-machine|washer_dryer|Washer-dryer/);
+  // An icon set by hand: a washing machine, WashData's default type.
+  assert.equal(hcKindOf(washdata("idle", "mdi:washing-machine-alert"), "a1"), "washer");
+  // `kind: washer_dryer` finds a WashData washer, and draws it as a washer-dryer.
+  const unnamed = () => washdata("running", "mdi:washing-machine", { name: "" });
+  const wd = render(unnamed(), { kind: "washer_dryer" });
+  assert.equal(wd.card._deviceId(), "a1");
+  assert.match(wd.html, />Washer-dryer</, "drawn as a washer-dryer");
+  assert.doesNotMatch(render(unnamed()).html, />Washer-dryer</, "a washer without it");
+  assert.equal(render(washdata("running"), { kind: "dishwasher" }).card._deviceId(), undefined, "not another type");
 });
