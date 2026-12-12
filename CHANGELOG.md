@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.18.3 - 2026-12-12
+
+### Fixes
+- **The cards no longer stay in English on the first opening of the app**: only English ships in the bundle, every other language is fetched when a card first needs it, and the cards are redrawn once it is in. That redraw only reached the cards attached to the page, while Home Assistant builds a view's cards before attaching them (one by one in the masonry view, and a cached view keeps them detached): a card drawn in English meanwhile kept English until the page was reloaded. Every card and visual editor configured so far is now redrawn, attached or not; the visual editor sets its labels again once the translations are in; the language picked in Home Assistant's profile is fetched at start-up even when the page does not show it yet; and a language file that fails to load is fetched again a few times, with a growing delay.
+- **Outlined buttons, as in the other ha-\* cards**: Start / Pause / Stop, the power button, the round buttons of the mini card, the option toggles and the steppers are no longer filled — an outline on a see-through face, tinted lightly on hover; the main action and the options turned on are outlined in the accent color, Stop in red. The hob zone tiles take the 10 px radius of the other tiles.
+
 ## 2.18.2 - 2026-12-10
 
 ### Fixes
