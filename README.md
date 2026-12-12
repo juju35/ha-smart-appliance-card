@@ -29,7 +29,7 @@
   <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/logos/haier.svg" alt="Haier" height="18">
 </p>
 
-Animated Lovelace cards for home appliances in Home Assistant: washing machines, tumble dryers, washer-dryers, dishwashers, ovens, microwaves, hobs, coffee machines, cooker hoods, fridges, freezers, wine cabinets and the LG Styler. They work with [Home Connect](https://www.home-assistant.io/integrations/home_connect/), [Miele](https://www.home-assistant.io/integrations/miele/), [Liebherr](https://www.home-assistant.io/integrations/liebherr/), [SmartThings](https://www.home-assistant.io/integrations/smartthings/), [LocalThings](https://github.com/mbillow/localthings), [LG ThinQ](https://www.home-assistant.io/integrations/lg_thinq/), [Whirlpool](https://www.home-assistant.io/integrations/whirlpool/), [hOn](https://github.com/gvigroux/hon) and [Matter](https://www.home-assistant.io/integrations/matter/).
+Animated Lovelace cards for home appliances in Home Assistant: washing machines, tumble dryers, washer-dryers, dishwashers, ovens, microwaves, hobs, coffee machines, cooker hoods, fridges, freezers, wine cabinets and the LG Styler. They work with [Home Connect](https://www.home-assistant.io/integrations/home_connect/), [Miele](https://www.home-assistant.io/integrations/miele/), [Liebherr](https://www.home-assistant.io/integrations/liebherr/), [SmartThings](https://www.home-assistant.io/integrations/smartthings/), [LocalThings](https://github.com/mbillow/localthings), [LG ThinQ](https://www.home-assistant.io/integrations/lg_thinq/), [Whirlpool](https://www.home-assistant.io/integrations/whirlpool/), [hOn](https://github.com/gvigroux/hon), [Matter](https://www.home-assistant.io/integrations/matter/) and [WashData](https://github.com/3dg1luk43/ha_washdata) (any washer, dryer or dishwasher watched through a smart plug).
 
 Pick the appliance: the card works out its type and its brand, and finds all its entities by itself.
 
@@ -78,6 +78,7 @@ Pick the appliance: the card works out its type and its brand, and finds all its
 | <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/images/liebherr.png" alt="" width="16"> [Liebherr](https://www.home-assistant.io/integrations/liebherr/) (built in) — Liebherr | Fridges, freezers, fridge-freezers | Temperature and setpoint of each zone, − / + on the setpoint, *Too warm* alert, SuperCool / SuperFrost (super mode animation), party and night mode, BioFresh-Plus, HydroBreeze and ice maker as settings (set `kind: freezer` for a freezer without SuperFrost) |
 | <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/images/hon.png" alt="" width="16"> [hOn](https://github.com/gvigroux/hon) (custom, cloud) — Haier, Candy, Hoover | Washing machines, washer-dryers, tumble dryers, dishwashers, fridges, wine cabinets, type read from the entities | Machine mode and program phase, program, finish time, progress against the program duration, door, remote control, salt and rinse aid alerts, temperatures. No **Start / Stop** buttons: hOn has none (it starts programs with its `hon.start_program` action) |
 | <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/images/matter.png" alt="" width="16"> [Matter](https://www.home-assistant.io/integrations/matter/) (built in) | Dishwashers, washing machines, tumble dryers (Matter 1.2+) | Operational state and phase, finish time, **Start / Pause / Resume / Stop**, power, program options (set `kind` when the appliance type can't be told from its entities) |
+| <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/images/washdata.png" alt="" width="16"> [WashData](https://github.com/3dg1luk43/ha_washdata) (custom, smart plug) — any brand | Washing machines, tumble dryers, washer-dryers and dishwashers watched through their smart plug's power, type read from the state sensor's icon (set `kind: washer_dryer` for a washer-dryer whose name doesn't say so: `kind` has the last word here) | Cycle state (*Clean* shown as finished, with the *load still inside* reminder), phase, the program WashData recognised, progress, finish time from the time left, **Pause / Resume** (flags the cycle in WashData) and **Stop** (its *Force end cycle*), the last cycle's energy. No **Start**: a plug-monitored appliance can't be started remotely; set `brand` for the appliance's badge |
 
 Air conditioners, purifiers and robot vacuums are left out: they have their own cards.
 
@@ -85,21 +86,21 @@ Air conditioners, purifiers and robot vacuums are left out: they have their own 
 
 Each type is detected by itself; `kind` is the value to set when it can't be (a Matter appliance whose entities don't give it away, for instance).
 
-| Appliance | `kind` | Home Connect | Miele | SmartThings | LG ThinQ | Whirlpool | hOn | Matter |
-|---|---|---|---|---|---|---|---|---|
-| Dishwasher | `dishwasher` | ✅ | ✅ | ✅ | ✅ | — | ✅ | ✅ |
-| Washing machine | `washer` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Tumble dryer | `dryer` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Washer-dryer | `washer_dryer` | ✅ | ✅ | ✅ | ✅ | — | ✅ | — |
-| Oven | `oven` | ✅ | ✅ | ✅ | ✅ | ✅ | — | — |
-| Microwave | `microwave` | ✅ | ✅ | — | ✅ | — | — | — |
-| Hob | `hob` | ✅ | ✅ | — | ✅ | — | — | — |
-| Coffee machine | `coffee_maker` | ✅ | ✅ | — | — | — | — | — |
-| Cooker hood | `hood` | ✅ | ✅ | ✅ | ✅ | — | — | — |
-| Fridge | `fridge` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | — |
-| Freezer | `freezer` | ✅ | ✅ | ✅ | — | — | — | — |
-| Wine cabinet | `wine_cooler` | ✅ | ✅ | — | ✅ | — | ✅ | — |
-| LG Styler | `styler` | — | — | — | ✅ | — | — | — |
+| Appliance | `kind` | Home Connect | Miele | SmartThings | LG ThinQ | Whirlpool | hOn | Matter | WashData |
+|---|---|---|---|---|---|---|---|---|---|
+| Dishwasher | `dishwasher` | ✅ | ✅ | ✅ | ✅ | — | ✅ | ✅ | ✅ |
+| Washing machine | `washer` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Tumble dryer | `dryer` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Washer-dryer | `washer_dryer` | ✅ | ✅ | ✅ | ✅ | — | ✅ | — | ✅ |
+| Oven | `oven` | ✅ | ✅ | ✅ | ✅ | ✅ | — | — | — |
+| Microwave | `microwave` | ✅ | ✅ | — | ✅ | — | — | — | — |
+| Hob | `hob` | ✅ | ✅ | — | ✅ | — | — | — | — |
+| Coffee machine | `coffee_maker` | ✅ | ✅ | — | — | — | — | — | — |
+| Cooker hood | `hood` | ✅ | ✅ | ✅ | ✅ | — | — | — | — |
+| Fridge | `fridge` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | — | — |
+| Freezer | `freezer` | ✅ | ✅ | ✅ | — | — | — | — | — |
+| Wine cabinet | `wine_cooler` | ✅ | ✅ | — | ✅ | — | ✅ | — | — |
+| LG Styler | `styler` | — | — | — | ✅ | — | — | — | — |
 
 ## Prerequisites
 
@@ -449,7 +450,7 @@ Whirlpool integration, which doesn't say the brand: `brand: maytag` on a dryer, 
 
 The card reads the entity registry to list the entities of the chosen device and tells its integration from them. It then matches each role by its translation key, then by its entity ID (English and French slugs), then by its attributes (a door's device class, a timestamp…). Program and option labels use Home Assistant's own translations.
 
-The appliance type comes from what the integration says about the device (Miele's model, LG's device type), else from its Home Connect programs, else from the entities only one kind of appliance has (a fridge's setpoints, a hood's fan stage). Each integration's states are folded into one set (ready, delayed start, running, paused, action required, finished, error), and when the integration reports the current step (rinse, spin, drying…), the card shows it instead of "Running". Commands go through what each integration offers: buttons (Home Connect, Miele, Matter, SmartThings dishwashers) or an operation select (SmartThings, LG ThinQ). The progress is computed from the elapsed and remaining times, or from the finish time and total duration, when the integration has no percentage.
+The appliance type comes from what the integration says about the device (Miele's model, LG's device type, the icon of WashData's state sensor), else from its Home Connect programs, else from the entities only one kind of appliance has (a fridge's setpoints, a hood's fan stage). Each integration's states are folded into one set (ready, delayed start, running, paused, action required, finished, error), and when the integration reports the current step (rinse, spin, drying…), the card shows it instead of "Running". Commands go through what each integration offers: buttons (Home Connect, Miele, Matter, SmartThings dishwashers) or an operation select (SmartThings, LG ThinQ). The progress is computed from the elapsed and remaining times, or from the finish time and total duration, when the integration has no percentage.
 
 Home Connect only sends program options when the selected program changes, so after a Home Assistant restart they all stay unavailable. The card then shows them greyed out with a **Load options** button, which switches to another program and back to load them. While someone turns the dial on the appliance (*Remote control* off), Home Assistant can't read the options: the card says so and disables the button until remote control is back. It never reloads them by itself, since that changes the program on the appliance. If loading fails, the original program is restored.
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.19.0 - 2026-12-12
+
+### Features
+- **WashData support** ([#143](https://github.com/juju35/ha-smart-appliance-card/issues/143)): washing machines, tumble dryers, washer-dryers and dishwashers watched through their smart plug by the [WashData](https://github.com/3dg1luk43/ha_washdata) custom integration, the type read from its state sensor's icon (`kind` has the last word, for a washer-dryer whose name doesn't say so). The card shows the cycle state folded into its own (*Clean*, *Anti-wrinkle*, *Interrupted* in WashData's words), the phase while it runs, the program WashData recognised, the progress, the finish time from the time left, the last cycle's energy once it is over (its energy total only grows after the cycle is stored), **Pause / Resume** and **Stop** through its *Pause cycle*, *Resume cycle* and *Force end cycle* buttons, and the *load still inside* reminder while it is *Clean*, counted from when the last cycle ended. Its cycle-labelling select is not offered as a program option. No Start button: a plug-monitored appliance can't be started remotely. Its device says WashData, not the appliance's maker: no badge unless `brand` is set. Its pumps are left out.
+
 ## 2.18.3 - 2026-12-12
 
 ### Fixes

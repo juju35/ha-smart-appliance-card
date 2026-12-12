@@ -6,7 +6,7 @@
 // A custom element (ha-icon, ha-card…) may set attributes on itself (a style, a state): it only loses those the
 // previous render gave it (hcTplAttrs) and are no longer in this one.
 import { HC_CYCLE_ACTIVE, HC_CYCLE_HISTORY, HC_CYCLE_REFRESH, HC_DOOR_GRACE, HC_DOOR_HISTORY, HC_ERROR_TIMEOUT, HC_NO_POWER_OFF, HC_RETRYABLE, HC_RETRY_DELAY, hcCycleEnergy, hcDelay, hcErrText, hcEsc, hcLang, hcLocale, hcNoPowerOff, hcSince, hcT } from "./i18n-helpers.js";
-import { HC_ALERT_ON, hcAlarmText, HC_ALL_ROLES, HC_ART, HC_ART_OPEN, HC_BRAND_LOGOS, HC_CMD_PRESS, HC_CMD_SELECTS, HC_CMD_TOGGLES, HC_COLD, HC_CUSTOM_ALERT_ON, HC_FREEZER_WORDS, HC_HOT, HC_OPERATION_OPTIONS, HC_PROFILES, HC_PX, HC_STATE_COLORS, HC_TOO_WARM, hcBrand, hcChip, hcCustomAlerts, hcDeviceRoles, hcFindDevice, hcFocusKey, hcHumanize, hcKindOf, hcMinutes, hcNormState, hcOwnEntities, hcPicture, hcRows, hcTempPairs } from "./appliance-profiles.js";
+import { HC_ALERT_ON, hcAlarmText, HC_WASHDATA_OWN_LABEL, HC_ALL_ROLES, HC_ART, HC_ART_OPEN, HC_BRAND_LOGOS, HC_CMD_PRESS, HC_CMD_SELECTS, HC_CMD_TOGGLES, HC_COLD, HC_CUSTOM_ALERT_ON, HC_FREEZER_WORDS, HC_HOT, HC_OPERATION_OPTIONS, HC_PROFILES, HC_PX, HC_STATE_COLORS, HC_TOO_WARM, hcBrand, hcChip, hcCustomAlerts, hcDeviceRoles, hcFindDevice, hcFocusKey, hcHumanize, hcKindOf, hcMinutes, hcNormState, hcOwnEntities, hcPicture, hcRows, hcTempPairs } from "./appliance-profiles.js";
 import { HC_BANNER_DROP, HC_BANNER_STYLE, HC_ICON_COLORS, HC_LAUNDRY, HC_SCENES, PILL_GAP_PX, PILL_GROUND_PX, hcIsNight } from "./illustrated-header.js";
 
 export var hcUid = 0;
@@ -510,7 +510,15 @@ export class HomeConnectBaseCard extends HTMLElement {
     return hcCycleEnergy(h.rows[opId], h.rows[meterId], platform, Number(meter.state), now);
   }
 
-  _cycleEnergy(ent, platform) { return this._cycleUse(ent, platform, ent.energy); }
+  _cycleEnergy(ent, platform) {
+    // WashData's last cycle energy sensor (not an override): its value once the cycle is over, nothing while one runs.
+    if (platform === 'ha_washdata' && this._hass.entities?.[ent.energy]?.translation_key === 'last_cycle_energy') {
+      var v = Number(this._val(ent.energy));
+      var active = HC_CYCLE_ACTIVE.indexOf(hcNormState(platform, this._val(ent.operation_state))) >= 0;
+      return !active && this._avail(ent.energy) && Number.isFinite(v) ? { used: v, active: false } : null;
+    }
+    return this._cycleUse(ent, platform, ent.energy);
+  }
 
   // The water of the running or last cycle, next to its energy (#137).
   _waterChip(ent, platform) {
@@ -590,14 +598,17 @@ export class HomeConnectBaseCard extends HTMLElement {
   _render(r) {
     var c = this._config, ent = r.ent, hass = this._hass;
     // The appliance itself decides the look (its programs, its type), then the `kind` option, then the card type.
-    var kind = (r.deviceId && hcKindOf(hass, r.deviceId)) || c.kind || this.constructor.kind || 'dishwasher';
+    // WashData can't tell a washer-dryer from a washer for sure: there `kind` has the last word.
+    var kind = (r.platform === 'ha_washdata' && HC_PROFILES[c.kind] ? c.kind : null) ||
+      (r.deviceId && hcKindOf(hass, r.deviceId)) || c.kind || this.constructor.kind || 'dishwasher';
     if (!HC_PROFILES[kind]) kind = 'dishwasher';
     var profile = HC_PROFILES[kind];
     var dev = r.deviceId && hass.devices ? hass.devices[r.deviceId] : null;
     var deviceName = dev ? String(dev.name_by_user || dev.name || '').trim() : '';
     var name = c.name || deviceName || this._t(kind);
     var icon = c.icon || profile.icon;
-    this._brand = hcBrand(dev, c.brand);
+    // WashData's device says WashData, not the appliance's maker: only the `brand` option gives a badge there.
+    this._brand = hcBrand(r.platform === 'ha_washdata' ? null : dev, c.brand);
     this._ticking = false;
 
     if (!r.deviceId && !c.entities) {
@@ -630,8 +641,8 @@ export class HomeConnectBaseCard extends HTMLElement {
     var progId = this._avail(ent.active_program) ? ent.active_program : ent.selected_program;
     var progLabel = this._avail(progId) ? this._fmt(progId) : '';
     var progVal = this._val(ent.program);
-    // hOn says "No program" when none runs.
-    if (!progLabel && this._avail(ent.program) && progVal !== 'no_program' && progVal !== 'No program') progLabel = this._fmt(ent.program);
+    // hOn says "No program" when none runs, WashData "none".
+    if (!progLabel && this._avail(ent.program) && ['no_program', 'No program', 'none'].indexOf(progVal) < 0) progLabel = this._fmt(ent.program);
 
     // Progress and finish time: given by the integration, or worked out from the time left, elapsed or in total.
     var num = (id) => (this._avail(id) && !Number.isNaN(Number(this._val(id))) ? Number(this._val(id)) : null);
@@ -714,6 +725,8 @@ export class HomeConnectBaseCard extends HTMLElement {
       if (this._avail(detail) && hcNormState(r.platform, this._val(detail)) !== this._val(detail)) statusText = this._fmt(detail);
     }
     if (statusText === `st_${state}`) statusText = this._fmt(ent.operation_state);
+    // WashData's Clean, Anti-wrinkle, Interrupted… say more than the state they are folded into.
+    if (r.platform === 'ha_washdata' && HC_WASHDATA_OWN_LABEL.indexOf(raw) >= 0) statusText = this._fmt(ent.operation_state);
 
     // Header chips: door + alerts.
     var chips = [];
@@ -722,6 +735,14 @@ export class HomeConnectBaseCard extends HTMLElement {
     if (ent.door && ent.door.indexOf('binary_sensor.') === 0) door = door === 'on' ? 'open' : (door === 'off' ? 'closed' : undefined);
     // Finished but not emptied: the door chip turns into a reminder, with the time since the program ended.
     var waiting = c.show_alerts && online && state === 'finished' ? this._doorWaiting(ent, door) : null;
+    // WashData has no door of its own: its Clean state is the load still inside, since the last cycle ended (its start
+    // plus its duration, kept over a restart), else since the state last changed.
+    if (!waiting && c.show_alerts && online && r.platform === 'ha_washdata' && raw === 'clean' && !ent.door) {
+      var cStart = this._avail(ent.cycle_start) ? Date.parse(this._val(ent.cycle_start)) : Number.NaN;
+      var cMins = mins(ent.cycle_duration);
+      var cleanSince = Number.isFinite(cStart) && cMins != null ? cStart + cMins * 60000 : Date.parse(this._st(ent.operation_state)?.last_changed);
+      if (Number.isFinite(cleanSince) && cleanSince <= Date.now()) waiting = new Date(cleanSince);
+    }
     this._tickInfo = { finish: running ? finish : null, start: startAt, waiting: waiting, clockProgress: clockProgress };
     if (waiting) {
       chips.push(hcChip('chip warn', 'mdi:bell-ring-outline', `<span data-tick="waiting">${hcEsc(this._t('door_waiting').replace('{t}', this._ago(waiting)))}</span>`, ent.door));
