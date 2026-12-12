@@ -1550,11 +1550,13 @@ export class HomeConnectBaseCard extends HTMLElement {
       'ha-card:has(.banner .titles.pill-dot) .hero .state.pill-echo { display: inline !important; }' +
       '@container hc-card (max-width: 200px) { .banner ~ .hero .big.pill-echo { display: flex !important; }' +
         ' .banner ~ .hero .state.pill-echo { display: inline !important; } ha-card.mini .banner ~ .content .mstate { display: flex; } }' +
+      // No filled button (ha-* charter): an outline on a see-through face, the icon in the accent color when active;
+      // the padding is 1 px less than before the outline, so the buttons keep their size.
       'button { font: inherit; cursor: pointer; border: none; }' +
       'button:disabled { cursor: default; opacity: 0.5; }' +
       '.power { width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex: none;' +
-        ' background: var(--secondary-background-color, rgba(128,128,128,0.12)); color: var(--secondary-text-color); }' +
-      '.power.on { background: color-mix(in srgb, var(--hc-color) 15%, transparent); color: var(--hc-color); }' +
+        ' box-sizing: border-box; background: transparent; border: 1px solid color-mix(in srgb, var(--primary-text-color, #212121) 18%, transparent); color: var(--secondary-text-color); }' +
+      '.power.on { border-color: color-mix(in srgb, var(--hc-color) 60%, transparent); color: var(--hc-color); }' +
       '.chips { display: flex; flex-wrap: wrap; gap: 6px; }' +
       '.chip { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; box-sizing: border-box; overflow-wrap: anywhere; font-size: 11px; font-weight: 500; padding: 1px 8px 1px 5px; border-radius: 12px;' +
         ' background: var(--secondary-background-color, rgba(128,128,128,0.12)); color: var(--secondary-text-color); }' +
@@ -1587,7 +1589,7 @@ export class HomeConnectBaseCard extends HTMLElement {
       '.stepper.delay { margin-top: 10px; } .stepper .di { --mdc-icon-size: 18px; width: 18px; height: 18px; flex: none; color: var(--secondary-text-color); }' +
       '.stepper .sv { min-width: 56px; text-align: center; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }' +
       '.sb { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; flex: none; border-radius: 50%;' +
-        ' background: var(--secondary-background-color, rgba(128,128,128,0.12)); color: var(--primary-text-color); }' +
+        ' box-sizing: border-box; background: transparent; border: 1px solid color-mix(in srgb, var(--primary-text-color, #212121) 18%, transparent); color: var(--primary-text-color); }' +
       '.sb ha-icon { --mdc-icon-size: 18px; width: 18px; height: 18px; }' +
       '.sb:disabled { opacity: 0.4; }' +
       '.section-title .aside-btn { margin: -4px -8px -4px auto; text-transform: none; letter-spacing: 0; }' +
@@ -1601,7 +1603,7 @@ export class HomeConnectBaseCard extends HTMLElement {
       '.section-title .aside { margin-left: auto; text-transform: none; letter-spacing: 0; font-weight: 400; font-size: 11px; }' +
       // A hob's zones: tiles two (or more) to a row, a 40 px round icon tinted by the state while the zone heats.
       '.zones { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }' +
-      '.zone { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 8px 10px; border-radius: 12px; cursor: pointer;' +
+      '.zone { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 8px 10px; border-radius: 10px; cursor: pointer;' +
         ' background: var(--secondary-background-color, rgba(128,128,128,0.1)); }' +
       '.zone:focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 1px; }' +
       '.zic { width: 40px; height: 40px; border-radius: 50%; flex: none; display: grid; place-items: center;' +
@@ -1619,28 +1621,31 @@ export class HomeConnectBaseCard extends HTMLElement {
       '@container hc-card (max-width: 300px) { .zone { gap: 8px; padding: 8px; } .zic { width: 32px; height: 32px; } .zic ha-icon { --mdc-icon-size: 18px; } .zt ha-icon { display: none; } }' +
       '@container hc-card (max-width: 240px) { .zones { grid-template-columns: minmax(0, 1fr); } }' +
       '.toggle { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; box-sizing: border-box; overflow-wrap: anywhere; text-align: start;' +
-        ' font-size: 11px; font-weight: 500; padding: 3px 8px 3px 5px; border-radius: 12px;' +
-        ' background: var(--secondary-background-color, rgba(128,128,128,0.12)); color: var(--secondary-text-color); }' +
+        ' font-size: 11px; font-weight: 500; padding: 2px 7px 2px 4px; border-radius: 12px;' +
+        ' background: transparent; border: 1px solid color-mix(in srgb, var(--primary-text-color, #212121) 18%, transparent); color: var(--secondary-text-color); }' +
       '.toggle ha-icon { --mdc-icon-size: 16px; flex: none; width: 16px; height: 16px; }' +
       '.toggle:disabled { opacity: 0.45; }' +
       '.reload { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 12px; color: var(--secondary-text-color); }' +
       '.link { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 500; padding: 4px 8px; border-radius: 10px; background: none; color: var(--hc-primary-text); }' +
       '.link ha-icon { --mdc-icon-size: 16px; }' +
-      '.toggle.on { background: color-mix(in srgb, var(--primary-color, #03a9f4) 15%, transparent); color: var(--hc-primary-text); }' +
+      '.toggle.on { border-color: color-mix(in srgb, var(--primary-color, #03a9f4) 60%, transparent); color: var(--hc-primary-text); }' +
+      '.toggle.on ha-icon { color: var(--primary-color, #03a9f4); }' +
       '.controls { display: flex; gap: 6px; }' +
       '.btn { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px; font-weight: 500;' +
-        ' padding: 7px 10px; border-radius: 10px; background: var(--secondary-background-color, rgba(128,128,128,0.12)); color: var(--primary-text-color); }' +
+        ' padding: 6px 9px; border-radius: 18px; box-sizing: border-box; background: transparent; border: 1px solid color-mix(in srgb, var(--primary-text-color, #212121) 18%, transparent); color: var(--primary-text-color); }' +
       '.btn ha-icon { --mdc-icon-size: 18px; flex: none; width: 18px; height: 18px; }' +
-      // Hover: a light veil over whatever the button's own tint is (neutral, on, primary, danger), so the state colour stays.
-      '.btn:hover:not(:disabled), .round:hover:not(:disabled), .toggle:hover:not(:disabled), .power:hover:not(:disabled), .link:hover:not(:disabled) {' +
-        ' background-image: linear-gradient(color-mix(in srgb, var(--primary-text-color) 8%, transparent), color-mix(in srgb, var(--primary-text-color) 8%, transparent)); }' +
+      // Hover: a light accent tint and a stronger outline; the danger button in red.
+      '.btn:hover:not(:disabled), .round:hover:not(:disabled), .toggle:hover:not(:disabled), .power:hover:not(:disabled), .sb:hover:not(:disabled) {' +
+        ' background: color-mix(in srgb, var(--hc-color, var(--primary-color, #03a9f4)) 8%, transparent); border-color: color-mix(in srgb, var(--hc-color, var(--primary-color, #03a9f4)) 40%, transparent); }' +
+      '.link:hover:not(:disabled) { background: color-mix(in srgb, var(--primary-text-color) 8%, transparent); }' +
       '.btn:focus-visible, .round:focus-visible, .toggle:focus-visible, .power:focus-visible, .link:focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 2px; }' +
-      '.btn.primary, .round.primary { background: color-mix(in srgb, var(--primary-color, #03a9f4) 16%, transparent); color: var(--hc-primary-text); }' +
-      '.btn.primary:hover:not(:disabled), .round.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--primary-color, #03a9f4) 24%, transparent); }' +
-      '.btn.danger { background: color-mix(in srgb, var(--error-color, #db4437) 16%, transparent); color: var(--hc-error-text); }' +
-      '.btn.danger:hover { background: color-mix(in srgb, var(--error-color, #db4437) 24%, transparent); }' +
-      // Armed (second click confirms): stronger tint and an inner ring, still no solid fill.
-      '.btn.danger.armed { background: color-mix(in srgb, var(--error-color, #db4437) 24%, transparent); box-shadow: inset 0 0 0 1px var(--error-color, #db4437); }' +
+      '.btn.primary, .round.primary { border-color: color-mix(in srgb, var(--primary-color, #03a9f4) 60%, transparent); color: var(--hc-primary-text); }' +
+      '.btn.primary ha-icon, .round.primary ha-icon { color: var(--primary-color, #03a9f4); }' +
+      '.btn.danger { border-color: color-mix(in srgb, var(--error-color, #db4437) 60%, transparent); color: var(--hc-error-text); }' +
+      '.btn.danger ha-icon { color: var(--error-color, #db4437); }' +
+      '.btn.danger:hover:not(:disabled) { background: color-mix(in srgb, var(--error-color, #db4437) 8%, transparent); border-color: color-mix(in srgb, var(--error-color, #db4437) 60%, transparent); }' +
+      // Armed (second click confirms): a full red outline and an inner ring, still no fill.
+      '.btn.danger.armed { border-color: var(--error-color, #db4437); box-shadow: inset 0 0 0 1px var(--error-color, #db4437); }' +
       '.hint { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--secondary-text-color); margin-top: -6px; }' +
       '.hint ha-icon { --mdc-icon-size: 16px; }' +
       '.error { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--hc-error-text); }' +
@@ -1668,7 +1673,7 @@ export class HomeConnectBaseCard extends HTMLElement {
       '.mstate { display: none; font-weight: 500; color: var(--hc-text); }' +
       '.mcontrols { display: flex; gap: 6px; flex-shrink: 0; }' +
       '.round { width: 40px; height: 40px; flex: none; border-radius: 50%; display: grid; place-items: center;' +
-        ' background: var(--secondary-background-color, rgba(128,128,128,0.12)); color: var(--primary-text-color); }' +
+        ' box-sizing: border-box; background: transparent; border: 1px solid color-mix(in srgb, var(--primary-text-color, #212121) 18%, transparent); color: var(--primary-text-color); }' +
       '.round ha-icon { --mdc-icon-size: 20px; }' +
       'ha-card.mini .power { width: 40px; height: 40px; }' +
       // Narrow card (6 columns of a Sections view): the mini card's round buttons get their own row under the
