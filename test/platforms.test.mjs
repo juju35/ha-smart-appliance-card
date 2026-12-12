@@ -1061,3 +1061,80 @@ test("LocalThings fridge: found by its entities, setpoint select with − / +, o
   assert.doesNotMatch(open, /Cooler door · Door open/);
   assert.doesNotMatch(open, /Door closed/);
 });
+
+// WashData (3dg1luk43/ha_washdata, #143): a plug-monitored appliance, its type only in the state sensor's icon.
+const washdata = (state = "running", icon = "mdi:washing-machine", devInfo = {}, rows = []) =>
+  device("ha_washdata", { manufacturer: "WashData", name: "Washer", ...devInfo }, [
+    ["sensor.washer_state", state, { icon, device_class: "enum" }, { translation_key: "washer_state" }],
+    ["sensor.washer_program", "Cotton 40", { device_class: "enum" }, { translation_key: "washer_program" }],
+    ["sensor.washer_current_phase", "Rinse", {}, { translation_key: "current_phase" }],
+    ["sensor.washer_progress", "40", { unit_of_measurement: "%" }, { translation_key: "cycle_progress" }],
+    ["sensor.washer_time_remaining", "54", { unit_of_measurement: "min", device_class: "duration" }, { translation_key: "time_remaining" }],
+    ["sensor.washer_total_duration", "90", { unit_of_measurement: "min", device_class: "duration" }, { translation_key: "total_duration" }],
+    ["sensor.washer_current_power", "1900", { unit_of_measurement: "W", device_class: "power" }, { translation_key: "current_power" }],
+    ["sensor.washer_last_cycle_energy", "0.9", { unit_of_measurement: "kWh", device_class: "energy" }, { translation_key: "last_cycle_energy" }],
+    ["sensor.washer_energy_total", "120.4", { unit_of_measurement: "kWh", device_class: "energy" }, { translation_key: "energy_total" }],
+    ["button.washer_pause_cycle", "unknown", {}, { translation_key: "pause_cycle" }],
+    ["button.washer_resume_cycle", "unavailable", {}, { translation_key: "resume_cycle" }],
+    ["button.washer_force_end_cycle", "unknown", {}, { translation_key: "force_end_cycle" }],
+    ["select.washer_cycle_program", "auto", { options: ["auto", "Cotton 40"] }, { translation_key: "program_select" }],
+    ...rows,
+  ]);
+
+test("WashData: a plug-monitored washing machine — type, state, phase, program, progress, finish time, no start", () => {
+  const hass = washdata();
+  assert.equal(hcKindOf(hass, "a1"), "washer");
+  const { html } = render(hass);
+  assert.match(html, /Rinse/, "the phase while it runs");
+  assert.match(html, /Cotton 40/, "the program WashData recognised");
+  assert.match(html, /40<small> %<\/small>/);
+  assert.match(html, /data-tick="finish"|Ends at|Finishes/, "finish time from the time left");
+  assert.doesNotMatch(html, /data-action="start"/, "nothing to start remotely");
+  assert.doesNotMatch(html, /title="WashData"/, "no WashData badge: it is not the appliance's brand");
+  assert.match(render(hass, { brand: "bosch" }).html, /title="Bosch"/, "the brand option gives one");
+  assert.equal(hcBrand(null, undefined), null);
+});
+
+test("WashData: pause and force end through its buttons, resume once paused", async () => {
+  const hass = washdata();
+  const { card, html } = render(hass);
+  assert.match(html, /data-action="pause"/, "pause while it runs");
+  card._send("pause");
+  card._send("stop");
+  await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual(plain(hass.calls[0]), ["button", "press", { entity_id: "button.washer_pause_cycle" }]);
+  assert.deepEqual(plain(hass.calls[1]), ["button", "press", { entity_id: "button.washer_force_end_cycle" }]);
+  const paused = washdata("user_paused");
+  paused.states["button.washer_resume_cycle"] = st("unknown");
+  assert.match(render(paused).html, /data-action="resume"/);
+  assert.match(render(hass).html, /data-action="stop"/, "force end as Stop");
+});
+
+test("WashData: cycle states folded, Clean shown as finished with the load-still-inside reminder", () => {
+  assert.equal(hcNormState("ha_washdata", "idle"), "ready");
+  assert.equal(hcNormState("ha_washdata", "starting"), "run");
+  assert.equal(hcNormState("ha_washdata", "ending"), "run");
+  assert.equal(hcNormState("ha_washdata", "paused"), "pause");
+  assert.equal(hcNormState("ha_washdata", "user_paused"), "pause");
+  assert.equal(hcNormState("ha_washdata", "delay_wait"), "delayedstart");
+  assert.equal(hcNormState("ha_washdata", "clean"), "finished");
+  assert.equal(hcNormState("ha_washdata", "anti_wrinkle"), "finished");
+  assert.equal(hcNormState("ha_washdata", "force_stopped"), "ready");
+  const hass = washdata("clean");
+  hass.states["sensor.washer_state"].last_changed = new Date(Date.now() - 20 * 60000).toISOString();
+  hass.formatEntityState = (s, v = s.state) => ({ clean: "Clean" })[v] ?? v;
+  const { html } = render(hass, { show_alerts: true });
+  assert.match(html, /Clean/, "WashData's own word for it");
+  assert.match(html, /mdi:bell-ring-outline/, "the load is still inside");
+  assert.doesNotMatch(render(washdata("finished"), { show_alerts: true }).html, /mdi:bell-ring-outline/);
+});
+
+test("WashData: dryer, dishwasher and washer-dryer told apart, pumps left out, kind has the last word", () => {
+  assert.equal(hcKindOf(washdata("idle", "mdi:tumble-dryer"), "a1"), "dryer");
+  assert.equal(hcKindOf(washdata("idle", "mdi:dishwasher"), "a1"), "dishwasher");
+  assert.equal(hcKindOf(washdata("idle", "mdi:washing-machine", { name: "Washer dryer" }), "a1"), "washer_dryer");
+  assert.equal(hcKindOf(washdata("idle", "mdi:washing-machine", { name: "Lave-linge séchant" }), "a1"), "washer_dryer");
+  const pump = washdata("idle", "mdi:water-pump", {}, [["sensor.washer_pump_runs_today", "3", {}, { translation_key: "pump_runs_today" }]]);
+  assert.equal(hcKindOf(pump, "a1"), null);
+  assert.match(render(washdata("running"), { kind: "washer_dryer" }).html, /mdi:washing-machine|washer_dryer|Washer-dryer/);
+});

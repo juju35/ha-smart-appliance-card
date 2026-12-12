@@ -235,6 +235,23 @@ export var HC_PLATFORM_ROLES = {
     salt: { domain: 'binary_sensor', keys: [], id: /_salt$/ },
     rinse_aid: { domain: 'binary_sensor', keys: [], id: /_rinse_aid$/ },
   },
+  // WashData (3dg1luk43/ha_washdata): a "dumb" washer, dryer or dishwasher watched through its smart plug's power curve.
+  // A device of its own, with the cycle state, the program it recognised, the time left, the progress and the energy;
+  // its Pause / Resume buttons only flag the cycle as paused, Force end ends it in WashData. Nothing to start remotely.
+  ha_washdata: {
+    operation_state: { domain: 'sensor', keys: ['washer_state'] },
+    phase: { domain: 'sensor', keys: ['current_phase'] },
+    program: { domain: 'sensor', keys: ['washer_program'] },
+    progress: { domain: 'sensor', keys: ['cycle_progress'] },
+    remaining: { domain: 'sensor', keys: ['time_remaining'] },
+    elapsed: { domain: 'sensor', keys: ['elapsed_time'] },
+    total: { domain: 'sensor', keys: ['total_duration'] },
+    pause: { domain: 'button', keys: ['pause_cycle'] },
+    resume: { domain: 'button', keys: ['resume_cycle'] },
+    stop: { domain: 'button', keys: ['force_end_cycle'] },
+    // Its running energy total, not the last cycle's (an energy sensor too).
+    energy: { domain: 'sensor', keys: ['energy_total'] },
+  },
 };
 export var HC_PLATFORMS = Object.keys(HC_PLATFORM_ROLES);
 // Switches of Home Connect Local that are appliance settings, not program options.
@@ -306,11 +323,19 @@ export var HC_STATE_MAPS = {
   matter: { stopped: 'ready', running: 'run', paused: 'pause', error: 'error' },
   // hOn's machine mode (machMode) of washing machines, washer-dryers and tumble dryers.
   hon: { 0: 'off', 1: 'ready', 2: 'run', 3: 'pause', 4: 'delayedstart', 5: 'delayedstart', 6: 'error', 7: 'finished', 8: 'run', 9: 'run' },
+  // WashData's cycle states. `clean`: the cycle ended and the load is still inside; `anti_wrinkle`: a dryer tumbling now
+  // and then after its cycle; an interrupted or force-stopped cycle is over.
+  ha_washdata: {
+    off: 'off', idle: 'ready', delay_wait: 'delayedstart', starting: 'run', running: 'run', ending: 'run', paused: 'pause',
+    user_paused: 'pause', finished: 'finished', clean: 'finished', anti_wrinkle: 'finished', interrupted: 'ready', force_stopped: 'ready',
+  },
 };
+// WashData states the card shows in WashData's own words, though folded into another state (Clean, Anti-wrinkle…).
+export var HC_WASHDATA_OWN_LABEL = ['clean', 'anti_wrinkle', 'interrupted', 'force_stopped'];
 // A hOn dishwasher numbers its modes its own way: 3 is a delayed start, 5 a delayed start cancelled.
 export var HC_HON_DISHWASHER = { 0: 'off', 1: 'ready', 2: 'run', 3: 'delayedstart', 5: 'ready', 6: 'error', 7: 'finished' };
 // Unknown values of these integrations are steps of a running program (LG "spinning", Whirlpool "cycle_rinsing"…).
-export var HC_STATE_DEFAULT = { lg_thinq: 'run', whirlpool: 'run', matter: 'run', miele: 'ready', hon: 'ready' };
+export var HC_STATE_DEFAULT = { lg_thinq: 'run', whirlpool: 'run', matter: 'run', miele: 'ready', hon: 'ready', ha_washdata: 'ready' };
 
 // `kind`: the appliance type, for the integrations that number their states per type (hOn).
 export function hcNormState(platform, raw, phase, kind) {
@@ -574,6 +599,20 @@ export function hcHonKind(list) {
   return hit ? hit[1] : null;
 }
 
+// WashData: the type set in its options only shows in its state sensor's icon (tumble dryer, dishwasher, water pump,
+// else a washing machine); a washer-dryer has the washing machine's icon, told apart by its device name ("Washer dryer",
+// "Lave-linge séchant"…), else set with `kind`. Its pumps are left out.
+export var HC_WASHDATA_ICONS = { 'mdi:tumble-dryer': 'dryer', 'mdi:dishwasher': 'dishwasher', 'mdi:washing-machine': 'washer' };
+export var HC_WASHER_DRYER_NAME = /(wash|lave|wasch|lava|was).*(dry|séch|sech|trock|secad|asciug|droog|droger)/i;
+export function hcWashDataKind(hass, dev, list) {
+  if (list.some((e) => e.translation_key === 'pump_runs_today')) return null;
+  var state = list.find((e) => e.translation_key === 'washer_state');
+  var icon = state && (hass.states[state.entity_id]?.attributes.icon || hass.entities[state.entity_id]?.icon);
+  var kind = HC_WASHDATA_ICONS[icon];
+  if (!kind) return null;
+  return kind === 'washer' && HC_WASHER_DRYER_NAME.test(`${dev.name_by_user || ''} ${dev.name || ''}`) ? 'washer_dryer' : kind;
+}
+
 export var hcKindIndex = new WeakMap();
 export function hcKindOf(hass, deviceId) {
   var list = hcDeviceEntities(hass, deviceId);
@@ -610,6 +649,7 @@ export function hcDetectKind(hass, deviceId, list) {
     var hon = hcHonKind(list);
     if (hon) return hon;
   }
+  if (platform === 'ha_washdata') return hcWashDataKind(hass, dev, list);
   // Home Connect programs.
   var progs = list.filter((e) => e.entity_id.indexOf('select.') === 0)
     .map((e) => ((hass.states[e.entity_id]?.attributes.options) || []).join(' ')).join(' ');
