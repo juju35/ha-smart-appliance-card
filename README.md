@@ -26,8 +26,12 @@
   <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/logos/kitchenaid.svg" alt="KitchenAid" height="13">&nbsp;&nbsp;
   <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/logos/hoover.svg" alt="Hoover" height="22">&nbsp;&nbsp;
   <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/logos/candy.svg" alt="Candy" height="18">&nbsp;&nbsp;
-  <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/logos/haier.svg" alt="Haier" height="18">&nbsp;&nbsp;
-  <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/logos/electrolux.png" alt="Electrolux" height="18">
+  <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/logos/haier.svg" alt="Haier" height="18">
+  <br><br>
+  <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/logos/electrolux.svg" alt="Electrolux" height="16">&nbsp;&nbsp;
+  <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/logos/aeg.svg" alt="AEG" height="20">&nbsp;&nbsp;
+  <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/logos/zanussi.svg" alt="Zanussi" height="16">&nbsp;&nbsp;
+  <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/logos/frigidaire.svg" alt="Frigidaire" height="14">
 </p>
 
 Animated Lovelace cards for home appliances in Home Assistant: washing machines, tumble dryers, washer-dryers, dishwashers, ovens, microwaves, hobs, coffee machines, cooker hoods, fridges, freezers, wine cabinets and the LG Styler. They work with [Home Connect](https://www.home-assistant.io/integrations/home_connect/), [Miele](https://www.home-assistant.io/integrations/miele/), [Miele@LAN](https://github.com/tiehfood/ha-miele-at-lan), [Liebherr](https://www.home-assistant.io/integrations/liebherr/), [SmartThings](https://www.home-assistant.io/integrations/smartthings/), [LocalThings](https://github.com/mbillow/localthings), [LG ThinQ](https://www.home-assistant.io/integrations/lg_thinq/), [Whirlpool](https://www.home-assistant.io/integrations/whirlpool/), [Electrolux](https://www.home-assistant.io/integrations/electrolux/), [hOn](https://github.com/gvigroux/hon), [Matter](https://www.home-assistant.io/integrations/matter/) and [WashData](https://github.com/3dg1luk43/ha_washdata) (any washer, dryer or dishwasher watched through a smart plug).

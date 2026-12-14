@@ -1459,9 +1459,7 @@ export class HomeConnectBaseCard extends HTMLElement {
       '.hc-badge { position: absolute; right: -4px; bottom: -4px; width: 18px; height: 18px; border-radius: 5px; padding: 1px; box-sizing: border-box;' +
         ' display: grid; place-items: center; background: #fff;' +
         ' box-shadow: 0 0 0 1px var(--divider-color, rgba(0,0,0,.12)), 0 0 0 3px var(--card-background-color, #fff); }' +
-      '.hc-badge svg, .hc-badge img { width: 100%; height: 100%; }' +
-      // A PNG logo (Electrolux: its symbol, then its name) shows its symbol in the tile, the name being unreadable there.
-      '.hc-badge img { display: block; object-fit: cover; object-position: left center; }' +
+      '.hc-badge svg { width: 100%; height: 100%; }' +
       // The brand's logo before the subtitle, at the subtitle's height.
       // On a white tile, like the Home Connect badge: the brand's own colours stay readable on a dark card.
       '.brand-logo { display: inline-flex; vertical-align: -3px; box-sizing: content-box; height: 10px; max-width: 64px; padding: 2px 4px;' +
