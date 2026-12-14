@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.20.2 - 2026-12-14
+
+### Fixes
+- **LG ThinQ: Start, Stop and power while a program runs** ([#149](https://github.com/juju35/ha-smart-appliance-card/issues/149)): an LG ThinQ appliance with a program (washer, dryer, dishwasher, oven…) is on whenever its state sensor says anything but off, or its power switch is on, since that switch can stay off for a whole cycle (home-assistant/core#161083); the card no longer hid the program, its options and the Start / Stop buttons then, and **Power** turns it off. Start and Stop also go through an operation select that stays *unknown* (it is write-only on some appliances, a dryer's for one); only an *unavailable* one is left out.
+
 ## 2.20.1 - 2026-12-14
 
 ### Fixes

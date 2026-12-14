@@ -588,7 +588,10 @@ export class HomeConnectBaseCard extends HTMLElement {
     var v = this._val(btnId);
     if (btnId && v !== undefined && v !== 'unavailable') return { domain: 'button', service: 'press', data: { entity_id: btnId } };
     var sel = this._st(ent.operation), want = HC_OPERATION_OPTIONS[r.platform]?.[action];
-    if (sel && want && this._avail(ent.operation)) {
+    // LG ThinQ's operation select is write-only on some appliances (a dryer's stays `unknown`, #149): only `unavailable`
+    // rules it out there.
+    var selOk = this._avail(ent.operation) || (r.platform === 'lg_thinq' && sel && sel.state !== 'unavailable');
+    if (sel && want && selOk) {
       var opt = want.find((o) => (sel.attributes.options || []).indexOf(o) >= 0);
       if (opt) return { domain: 'select', service: 'select_option', data: { entity_id: ent.operation, option: opt } };
     }
@@ -623,7 +626,10 @@ export class HomeConnectBaseCard extends HTMLElement {
     var online = ent.connectivity ? this._val(ent.connectivity) === 'on'
       : (ent.operation_state ? this._avail(ent.operation_state) && opState !== 'unavailable'
         : HC_ALL_ROLES.concat(['temps']).some((role) => [].concat(ent[role] || []).some((id) => this._avail(id))));
-    var powerOn = ent.power ? this._val(ent.power) === 'on' : (opState ? opState !== 'inactive' && opState !== 'off' : !!profile.simple);
+    this._simple = !!profile.simple;
+    var lgOn = this._lgOn(r);
+    var powerOn = lgOn !== undefined ? lgOn || this._val(ent.power) === 'on'
+      : ent.power ? this._val(ent.power) === 'on' : (opState ? opState !== 'inactive' && opState !== 'off' : !!profile.simple);
     var state = !online ? 'unavailable'
       : (!powerOn && (!opState || opState === 'inactive' || opState === 'off') ? 'off' : (opState || (profile.simple ? 'ready' : 'off')));
     // Appliances without a program are at work while a super mode, the hood's fan or a hob zone is on.
@@ -1883,9 +1889,19 @@ export class HomeConnectBaseCard extends HTMLElement {
     }
   }
 
+  // LG ThinQ's power switch can stay off for a whole cycle (home-assistant/core#161083, #149): there the appliance is also
+  // on whenever its state sensor says anything but off (the switch still counts, for the moment the state lags behind it
+  // just after turning on). Undefined elsewhere, on appliances without a program (a hob's state is one zone's), or while
+  // that sensor has no state.
+  _lgOn(r) {
+    if (r.platform !== 'lg_thinq' || this._simple) return undefined;
+    var s = hcNormState('lg_thinq', this._val(r.ent.operation_state));
+    return s === undefined ? undefined : s !== 'off' && s !== 'inactive';
+  }
+
   _power() {
     var r = this._r, key = this._powerKey(r), id = r.ent.power;
-    var on = this._val(id) === 'on';
+    var on = this._lgOn(r) || this._val(id) === 'on';
     if (on && hcNoPowerOff.has(key)) return;
     return this._guard(id, async () => {
       try {
