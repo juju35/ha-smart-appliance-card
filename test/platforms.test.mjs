@@ -710,8 +710,13 @@ test("LG ThinQ dryer: on while its state says so, power switch stuck off, write-
   hass.states["select.dryer_operation"] = st("unavailable", ops);
   assert.doesNotMatch(render(hass).html, /data-action="start"/, "not while the select is unavailable");
   hass.states["sensor.dryer_current_status"] = st("power_off", { options: ["power_off", "initial", "running", "end"] });
+  assert.match(render(hass).html, /class="power"/, "off when its state says power_off and the switch is off");
   hass.states["switch.dryer_power"] = st("on");
-  assert.match(render(hass).html, /class="power"/, "off when its state says power_off");
+  const lag = render(hass);
+  assert.match(lag.html, /class="power on"/, "on as soon as the switch is, the state lagging behind");
+  lag.card._power();
+  await new Promise((r) => setTimeout(r));
+  assert.deepEqual(plain(hass.calls.at(-1)), ["switch", "turn_off", { entity_id: "switch.dryer_power" }]);
 });
 
 test("SmartThings: machine and job states, start, pause and stop on the operating state select", async () => {
@@ -1037,6 +1042,13 @@ test("LG ThinQ hob: one tile per zone, its level out of the max, its timer; cook
   assert.match(html, /1 of 2 on/);
   assert.match(html, /Remote control/);
   assert.match(html, /class="picture st-run running"|class="banner[^"]*st-run/);
+  // A power switch: on a hob it alone decides, its state sensor being one zone's (#149 is for appliances with a program).
+  hob.states["switch.hob_power"] = st("on");
+  hob.entities = { ...hob.entities, "switch.hob_power": { entity_id: "switch.hob_power", device_id: "a1", platform: "lg_thinq", translation_key: "operation_power" } };
+  assert.match(render(hob, { kind: "hob" }).html, /class="power on"/);
+  hob.states["switch.hob_power"] = st("off");
+  hob.states["sensor.hob_left_front_current_status"] = st("cook", { friendly_name: "Hob Left front current status" });
+  assert.match(render(hob, { kind: "hob" }).html, /class="power"/);
 });
 
 test("Miele hob: its plates are the zones, a plate step read as the level", () => {
