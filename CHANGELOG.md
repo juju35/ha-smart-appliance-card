@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.21.0 - 2026-12-14
+
+### Features
+- **Electrolux support** ([#148](https://github.com/juju35/ha-smart-appliance-card/issues/148)): dishwashers, washing machines, tumble dryers and washer-dryers of the built-in [Electrolux](https://www.home-assistant.io/integrations/electrolux/) integration (Electrolux, AEG, Zanussi, Frigidaire), in the full and mini cards. The type comes from the appliance's programs and cycle phases (a washer from its temperature and spin speed selects); the card shows the appliance state with the cycle phase while it runs, the program picker (and a washer's temperature and spin speed), the finish time from *End at* or *Time left* (both disabled by default in Home Assistant: enable one; any unit, hours included), the door and the connection. **Start** presses its button once its remote control says *enabled* (greyed out otherwise), **Pause / Resume** its own buttons, and **Stop** shows once the program is paused, the only time Electrolux takes it. No progress bar: the integration gives no duration to work it out from. Electrolux, AEG, Zanussi and Frigidaire get their brand colour on the badge.
+
 ## 2.20.2 - 2026-12-14
 
 ### Fixes

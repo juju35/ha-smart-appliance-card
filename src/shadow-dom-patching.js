@@ -564,7 +564,8 @@ export class HomeConnectBaseCard extends HTMLElement {
         : `<button class="btn${primary ? ' primary' : ''}" data-action="${action}"${disabled ? ' disabled' : ''}${title ? ` title="${hcEsc(title)}"` : ''}><ha-icon icon="${icon}"></ha-icon>${hcEsc(label)}</button>`;
     };
     var btns = [];
-    var remoteOk = !ent.remote_start || this._val(ent.remote_start) === 'on';
+    // A remote start binary sensor on, or Electrolux's remote control sensor `enabled`.
+    var remoteOk = !ent.remote_start || ['on', 'enabled'].indexOf(this._val(ent.remote_start)) >= 0;
     if (!running && this._cmd('start')) {
       btns.push(btn('start', 'mdi:play', this._starting ? 'starting' : 'start', true,
         !remoteOk || this._starting || this._reloading, remoteOk ? '' : this._t('remote_start_off')));
@@ -853,7 +854,8 @@ export class HomeConnectBaseCard extends HTMLElement {
     if (delayHtml) this._ticking = true;
     if (ab) {
       var btns = ab.btns;
-      if (running && this._cmd('stop')) {
+      // Electrolux only stops a paused program.
+      if (running && this._cmd('stop') && (r.platform !== 'electrolux' || state === 'pause')) {
         var confirming = this._confirming === 'stop';
         btns.push(`<button class="btn danger${confirming ? ' armed' : ''}" data-action="stop"><ha-icon icon="mdi:stop"></ha-icon>${this._t(confirming ? 'confirm' : 'stop')}</button>`);
       }

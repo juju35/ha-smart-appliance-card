@@ -34,7 +34,7 @@ export class HomeConnectCardEditor extends HTMLElement {
     // Doors and alerts may be binary sensors (Home Connect Local, Miele…), the running program a sensor.
     var domains = { operation_state: 'sensor', door: ['sensor', 'binary_sensor'], progress: 'sensor', finish_time: 'sensor',
       selected_program: 'select', active_program: ['select', 'sensor'], power: 'switch', stop: 'button',
-      pause: 'button', resume: 'button', remote_start: 'binary_sensor', remote_control: ['binary_sensor', 'sensor'], connectivity: 'binary_sensor',
+      pause: 'button', resume: 'button', remote_start: ['binary_sensor', 'sensor'], remote_control: ['binary_sensor', 'sensor'], connectivity: 'binary_sensor',
       salt: ['sensor', 'binary_sensor'], rinse_aid: ['sensor', 'binary_sensor'], energy: 'sensor', water: 'sensor', watts: 'sensor' };
     // Pause / resume only exist on washers, salt / rinse aid only on dishwashers.
     var only = { pause: 'washer', resume: 'washer', salt: 'dishwasher', rinse_aid: 'dishwasher' };
