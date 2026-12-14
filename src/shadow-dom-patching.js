@@ -564,14 +564,19 @@ export class HomeConnectBaseCard extends HTMLElement {
         : `<button class="btn${primary ? ' primary' : ''}" data-action="${action}"${disabled ? ' disabled' : ''}${title ? ` title="${hcEsc(title)}"` : ''}><ha-icon icon="${icon}"></ha-icon>${hcEsc(label)}</button>`;
     };
     var btns = [];
-    var remoteOk = !ent.remote_start || this._val(ent.remote_start) === 'on';
-    if (!running && this._cmd('start')) {
+    // A remote start binary sensor on, or Electrolux's remote control sensor `enabled`.
+    var remoteOk = !ent.remote_start || ['on', 'enabled'].indexOf(this._val(ent.remote_start)) >= 0;
+    // Electrolux only starts a ready appliance, pauses a delayed start too (then Stop cancels it), and takes no command
+    // at all while its remote control isn't `enabled`.
+    var elx = this._r.platform === 'electrolux';
+    var off = elx && !remoteOk, offTitle = off ? this._t('remote_start_off') : '';
+    if (!running && this._cmd('start') && (!elx || state === 'ready')) {
       btns.push(btn('start', 'mdi:play', this._starting ? 'starting' : 'start', true,
         !remoteOk || this._starting || this._reloading, remoteOk ? '' : this._t('remote_start_off')));
     }
-    if (state === 'run' && this._cmd('pause')) btns.push(btn('pause', 'mdi:pause', 'pause', false, false, ''));
-    if (state === 'pause' && this._cmd('resume')) btns.push(btn('resume', 'mdi:play', 'resume', true, false, ''));
-    return { btns: btns, remoteOk: remoteOk };
+    if ((state === 'run' || (elx && state === 'delayedstart')) && this._cmd('pause')) btns.push(btn('pause', 'mdi:pause', 'pause', false, off, offTitle));
+    if (state === 'pause' && this._cmd('resume')) btns.push(btn('resume', 'mdi:play', 'resume', true, off, offTitle));
+    return { btns: btns, remoteOk: remoteOk, cmdOff: off };
   }
 
   // How an action reaches the appliance: a button to press, an option of its operation select, or, for a Home
@@ -702,6 +707,11 @@ export class HomeConnectBaseCard extends HTMLElement {
         waitEnd = true;
         finish = dAt != null && dAt > Date.now() ? new Date(dAt) : null;
       } else if (dAt != null && dAt > Date.now()) startAt = new Date(dAt);
+    }
+    // A start time given by the integration (Electrolux), while it waits.
+    if (!startAt && state === 'delayedstart' && this._avail(ent.start_at)) {
+      var sAt = new Date(this._val(ent.start_at));
+      if (sAt.getTime() > Date.now()) startAt = sAt;
     }
     if (!finish && !waitEnd && running && left != null && left > 0) finish = new Date((startAt ? startAt.getTime() : Date.now()) + left * 60000);
     var clockProgress = false;
@@ -854,12 +864,13 @@ export class HomeConnectBaseCard extends HTMLElement {
     if (delayHtml) this._ticking = true;
     if (ab) {
       var btns = ab.btns;
-      if (running && this._cmd('stop')) {
+      // Electrolux only stops a paused program.
+      if (running && this._cmd('stop') && (r.platform !== 'electrolux' || state === 'pause')) {
         var confirming = this._confirming === 'stop';
-        btns.push(`<button class="btn danger${confirming ? ' armed' : ''}" data-action="stop"><ha-icon icon="mdi:stop"></ha-icon>${this._t(confirming ? 'confirm' : 'stop')}</button>`);
+        btns.push(`<button class="btn danger${confirming ? ' armed' : ''}" data-action="stop"${ab.cmdOff ? ' disabled' : ''}><ha-icon icon="mdi:stop"></ha-icon>${this._t(confirming ? 'confirm' : 'stop')}</button>`);
       }
       if (btns.length) controls = `${delayHtml}<div class="controls">${btns.join('')}</div>`;
-      if (!running && !ab.remoteOk && btns.length) controls += `<div class="hint"><ha-icon icon="mdi:information-outline"></ha-icon>${this._t('remote_start_off')}</div>`;
+      if ((!running || ab.cmdOff) && !ab.remoteOk && btns.length) controls += `<div class="hint"><ha-icon icon="mdi:information-outline"></ha-icon>${this._t('remote_start_off')}</div>`;
     }
 
     // Once an appliance refused to turn off, the button only serves to turn it on.
