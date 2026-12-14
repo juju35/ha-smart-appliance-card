@@ -747,8 +747,8 @@ test("Electrolux dishwasher: state, phase, finish time, Start / Pause / Resume, 
   const { card, html } = render(hass);
   assert.equal(card._r.platform, "electrolux");
   assert.match(html, /class="picture st-run running"/);
-  assert.match(html, /Mainwash|mainwash/i, "the cycle phase while it runs");
-  assert.match(html, /data-tick="finish"|Ends|ends/, "the finish time");
+  assert.match(html, /<span class="state-big">Mainwash<\/span>/, "the cycle phase while it runs");
+  assert.match(html, /data-tick="time">Ends at [^<]*1 hr 3[45] min left</, "the finish time");
   assert.doesNotMatch(html, /<small> %/, "no progress without a reliable one");
   assert.match(html, /data-action="pause"/);
   assert.doesNotMatch(html, /data-action="stop"/, "Electrolux only stops a paused program");
@@ -764,14 +764,37 @@ test("Electrolux dishwasher: state, phase, finish time, Start / Pause / Resume, 
   ready.card._start();
   await new Promise((r) => setTimeout(r));
   assert.deepEqual(plain(hass.calls.at(-1)), ["button", "press", { entity_id: "button.dishwasher_start" }]);
-  // Remote control disabled or temporarily locked: Start greyed out.
+  // Finished: no Start, Electrolux only starts a ready appliance.
+  hass.states["sensor.dishwasher_appliance_state"] = st("end_of_cycle", hass.states["sensor.dishwasher_appliance_state"].attributes);
+  assert.doesNotMatch(render(hass).html, /data-action="start"/);
+  hass.states["sensor.dishwasher_appliance_state"] = st("ready_to_start", hass.states["sensor.dishwasher_appliance_state"].attributes);
+  // Remote control disabled or temporarily locked: no command, the hint says why.
   for (const rc of ["disabled", "temporary_locked"]) {
     hass.states["sensor.dishwasher_remote_control"] = st(rc, hass.states["sensor.dishwasher_remote_control"].attributes);
     assert.match(render(hass).html, /data-action="start" disabled/, rc);
   }
+  hass.states["sensor.dishwasher_appliance_state"] = st("paused", hass.states["sensor.dishwasher_appliance_state"].attributes);
+  const locked = render(hass).html;
+  assert.match(locked, /data-action="resume" disabled/);
+  assert.match(locked, /data-action="stop" disabled/);
+  assert.match(locked, /class="hint">.*Remote start disabled/);
+  hass.states["sensor.dishwasher_remote_control"] = st("enabled", hass.states["sensor.dishwasher_remote_control"].attributes);
   // Disconnected.
   hass.states["binary_sensor.dishwasher_connection_state"] = st("off", { device_class: "connectivity" });
   assert.doesNotMatch(render(hass).html, /data-action="start"/);
+});
+
+test("Electrolux: a delayed start shows its start, Pause cancels it (#148)", () => {
+  const hass = electrolux("delayed_start", [
+    ["sensor.dishwasher_start_at", inMinutes(120), { device_class: "timestamp" }, { translation_key: "start_at" }],
+    ["sensor.dishwasher_time_left", "1.5", { device_class: "duration", unit_of_measurement: "h" }, { translation_key: "time_left" }],
+  ]);
+  const { card, html } = render(hass);
+  assert.match(html, /data-tick="start">Starts at /);
+  assert.match(html, /data-action="pause"/, "Pause, then Stop, cancels the delayed start");
+  assert.doesNotMatch(html, /data-action="stop"/);
+  const end = card._tickInfo.finish.getTime() - Date.now();
+  assert.ok(Math.abs(end - 210 * 60000) < 5000, `it ends its time left after the start (${end / 60000})`);
 });
 
 test("Electrolux: finish time from the time left in hours, states, laundry types (#148)", () => {
@@ -791,6 +814,8 @@ test("Electrolux: finish time from the time left in hours, states, laundry types
   assert.equal(hcKindOf(laundry([["sensor.dryer_cycle_phase", "dry", { options: ["dry", "cool", "anticrease"] }, { translation_key: "cycle_phase" }]]), "a1"), "dryer");
   assert.equal(hcKindOf(laundry([["select.dw_program", "eco", { options: ["eco", "auto"] }, { translation_key: "care_program" }]]), "a1"), "dishwasher");
   assert.equal(hcKindOf(laundry([["select.td_program", "cotton", { options: ["cotton", "eco"] }, { translation_key: "care_program" }]]), "a1"), "dryer");
+  assert.equal(hcKindOf(laundry([["select.x_program", "eco", { options: ["eco"] }, { translation_key: "care_program" }],
+    ["sensor.x_cycle_phase", "wash", { options: ["wash", "spin"] }, { translation_key: "cycle_phase" }]]), "a1"), null, "phases saying neither: `kind` decides");
   assert.equal(hcKindOf(laundry([["select.oven_program", "bake", { options: ["bake"] }, { translation_key: "oven_program" }]]), "a1"), null, "ovens left out");
   assert.equal(hcBrand({ manufacturer: "AEG" }).name, "AEG");
 });

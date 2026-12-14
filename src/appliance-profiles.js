@@ -151,13 +151,15 @@ export var HC_PLATFORM_ROLES = {
     remote_start: { domain: 'binary_sensor', keys: ['remote_control_enabled', 'remote_control_enabled_for_location'] },
     door: { domain: 'binary_sensor', keys: [], id: /_door(_state)?$/, test: hcIsDoor },
   },
-  // Electrolux (built in; Electrolux, AEG, Zanussi, Frigidaire): dishwashers, washers, dryers and washer-dryers. Its end
-  // time and time left (shown in hours by default) are disabled by default; its Stop button only works while paused, and
-  // nothing starts unless its remote control sensor says `enabled`.
+  // Electrolux (built in; Electrolux, AEG, Zanussi, Frigidaire): dishwashers, washers, dryers and washer-dryers. Its start
+  // time, end time and time left (shown in hours by default) are disabled by default; its Stop button only works while
+  // paused, and it takes no command unless its remote control sensor says `enabled`.
   electrolux: {
     operation_state: { domain: 'sensor', keys: ['appliance_state'] },
     phase: { domain: 'sensor', keys: ['cycle_phase'] },
-    finish_time: { domain: 'sensor', keys: ['end_at'], test: hcIsTimestamp },
+    // By key only: its start time is a timestamp sensor too.
+    finish_time: { domain: 'sensor', keys: ['end_at'] },
+    start_at: { domain: 'sensor', keys: ['start_at'] },
     remaining: { domain: 'sensor', keys: ['time_left'] },
     selected_program: { domain: 'select', keys: ['care_program'] },
     start: { domain: 'button', keys: ['start'] },
@@ -401,7 +403,7 @@ export function hcPlatform(list) {
 export var HC_OVERRIDABLE = ['operation_state', 'door', 'progress', 'finish_time', 'selected_program',
   'active_program', 'power', 'stop', 'pause', 'resume', 'remote_start', 'remote_control', 'connectivity', 'salt', 'rinse_aid', 'energy', 'water', 'watts'];
 // Every role, overridable or not.
-export var HC_ALL_ROLES = HC_OVERRIDABLE.concat(['bean_container', 'water_tank', 'drip_tray', 'descale', 'clean', 'idos_1', 'idos_2', 'detergent_low', 'softener_low', 'alarm_code', 'program', 'phase', 'remaining', 'start_in', 'finish_in', 'delay', 'elapsed',
+export var HC_ALL_ROLES = HC_OVERRIDABLE.concat(['bean_container', 'water_tank', 'drip_tray', 'descale', 'clean', 'idos_1', 'idos_2', 'detergent_low', 'softener_low', 'alarm_code', 'program', 'phase', 'remaining', 'start_in', 'start_at', 'finish_in', 'delay', 'elapsed',
   'total', 'operation', 'start', 'cycle_start', 'cycle_duration'], Object.keys(HC_COMMON_ROLES).filter((r) => HC_OVERRIDABLE.indexOf(r) < 0));
 
 // Registry entries grouped by device, built once per `hass.entities` object (it only changes with the registry).
@@ -673,15 +675,15 @@ export function hcKindOf(hass, deviceId) {
 
 // Electrolux says nothing of the type on the device (its model is a product number): a washer has temperature and spin
 // speed selects (a washer-dryer drying phases or wash-and-dry programs too), a dishwasher dish programs or washing phases,
-// a dryer drying phases or laundry programs; any other appliance with a care program or a cycle phase is a dishwasher.
-// Its other appliances (ovens, hobs, fridges…) are left out.
+// a dryer drying phases or laundry programs; an appliance with a care program but no known cycle phase is a dishwasher
+// (one whose phases say neither is left to the `kind` option). Its other appliances (ovens, hobs, fridges…) are left out.
 export var HC_ELECTROLUX_KINDS = [
   ['washer_dryer', (sel, ph, pr) => sel && (ph(['dry', 'drying']) || pr(['wash_dry_60', 'quick_20_wash_dry_60']))],
   ['washer', (sel) => sel],
   ['dishwasher', (sel, ph, pr) => pr(['dish_normal']) || ph(['ado_drying', 'hotrinse', 'coldrinse', 'mainwash', 'prewash', 'extrarinse'])],
   ['dryer', (sel, ph, pr) => ph(['dry', 'drying', 'cool', 'anticrease']) ||
     pr(['my_dry', 'mix_dry', 'easy_iron', 'drying_rack', 'cotton', 'synthetics', 'wool', 'delicates', 'duvet', 'bed_linen', 'towels'])],
-  ['dishwasher', (sel, ph, pr, care) => care],
+  ['dishwasher', (sel, ph, pr, noPhase, nProg) => noPhase && nProg > 0],
 ];
 export function hcElectroluxKind(hass, list) {
   var opts = (domain, key) => {
@@ -691,7 +693,7 @@ export function hcElectroluxKind(hass, list) {
   var phase = opts('sensor', 'cycle_phase'), prog = opts('select', 'care_program');
   var any = (arr) => (vals) => vals.some((v) => (arr || []).indexOf(v) >= 0);
   var washing = !!(opts('select', 'temperature') || opts('select', 'spin_speed'));
-  var hit = HC_ELECTROLUX_KINDS.find((k) => k[1](washing, any(phase), any(prog), !!(phase || prog)));
+  var hit = HC_ELECTROLUX_KINDS.find((k) => k[1](washing, any(phase), any(prog), !(phase || []).length, (prog || []).length));
   return hit ? hit[0] : null;
 }
 
@@ -771,8 +773,8 @@ export var HC_BRANDS = {
   whirlpool: { name: 'Whirlpool', color: '#8a6a00' }, maytag: { name: 'Maytag', color: '#002d72' }, kitchenaid: { name: 'KitchenAid', color: '#c8102e' },
   consul: { name: 'Consul', color: '#0067b1' }, liebherr: { name: 'Liebherr', color: '#4d5257' },
   haier: { name: 'Haier', color: '#005eb8' }, candy: { name: 'Candy', color: '#e2001a' }, hoover: { name: 'Hoover', color: '#c8102e' },
-  electrolux: { name: 'Electrolux', color: '#011e41' }, aeg: { name: 'AEG', color: '#d6001c' }, zanussi: { name: 'Zanussi', color: '#0064b4' },
-  frigidaire: { name: 'Frigidaire', color: '#003b71' },
+  electrolux: { name: 'Electrolux', color: '#011e41' }, aeg: { name: 'AEG', color: '#d6001c' }, zanussi: { name: 'Zanussi', color: '#da0005' },
+  frigidaire: { name: 'Frigidaire', color: '#ee405a' },
 };
 // Brand logos (SVG or PNG files in logos/, named after the HC_BRANDS key), embedded by the build; brands without one keep
 // the initial on their colour.
