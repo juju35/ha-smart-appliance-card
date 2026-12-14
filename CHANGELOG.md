@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.20.1 - 2026-12-14
+
+### Fixes
+- **Miele@LAN hob zone timers** ([#145](https://github.com/juju35/ha-smart-appliance-card/issues/145)): each cooking zone's *timer remaining* sensor (`plate_<n>_remaining_minutes`) is joined to its zone by its number, so the zone tile shows the time its timer has left, as for the other hobs.
+
 ## 2.20.0 - 2026-12-14
 
 ### Features
