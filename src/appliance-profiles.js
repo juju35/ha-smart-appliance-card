@@ -519,7 +519,8 @@ export var HC_FREEZER_WORDS = /freez|congel|gefrier|congela|vries|zamra/i;
 
 // A hob's cooking zones: one per power level (LG ThinQ's per-location power level, Miele's plates, Miele@LAN's zone
 // powers), else one per per-location state; each zone's state and timer joined to it by the longest shared entity_id start (the location's
-// slug: `number.hob_left_front_power_level` with `sensor.hob_left_front_remaining_time`). At most 8 zones.
+// slug: `number.hob_left_front_power_level` with `sensor.hob_left_front_remaining_time`), Miele@LAN's zone timers by
+// their plate number. At most 8 zones.
 export var HC_ZONE_LEVEL = /^(power_level|plate|plate_\d+_step)(_for_location)?$/;
 export function hcZoneIds(hass, list) {
   var key = (e) => e.translation_key || '';
@@ -544,6 +545,12 @@ export function hcZoneIds(hass, list) {
   };
   if (levels.length) for (var e of states) join(e, 'state');
   for (var t of timers) join(t, 'timer');
+  // Miele@LAN: `plate_<n>_remaining_minutes` is the timer of the zone whose power is `plate_<n>_step`, by its number.
+  list.forEach((e) => {
+    var m = /^plate_(\d+)_remaining_minutes$/.exec(key(e));
+    var z = m && hass.states[e.entity_id] && zones.find((x) => x.level && key(list.find((l) => l.entity_id === x.level) || {}) === `plate_${m[1]}_step`);
+    if (z && !z.timer) { z.timer = e.entity_id; z.ids.push(e.entity_id); }
+  });
   return zones;
 }
 

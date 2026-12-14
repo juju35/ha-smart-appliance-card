@@ -257,6 +257,27 @@ test("Miele@LAN hob: its zone powers are the zones, off and residual heat not co
   assert.equal(card._r.ent.zones.filter((z) => card._zoneOn(z)).length, 1);
 });
 
+test("Miele@LAN hob: each zone timer joins its zone by plate number, residual heat left alone", () => {
+  const hob = device("miele_lan", { name: "Hob", manufacturer: "Miele", model: "Hob" }, [
+    ["sensor.hob_status", "in_use", { options: MIELE_LAN_STATUS }, { translation_key: "status" }],
+    ...[[1, "4", "12"], [2, "off", "unknown"], [3, "7", "25"]].flatMap(([n, step, mins]) => [
+      [`sensor.hob_cooking_zone_${n}_power`, step, { friendly_name: `Hob Cooking zone ${n} power` }, { translation_key: `plate_${n}_step` }],
+      [`sensor.hob_cooking_zone_${n}_timer_remaining`, mins, { friendly_name: `Hob Cooking zone ${n} timer remaining`,
+        device_class: "duration", unit_of_measurement: "min" }, { translation_key: `plate_${n}_remaining_minutes` }],
+      [`sensor.hob_cooking_zone_${n}_residual_heat`, n === 2 ? "medium" : "none", { friendly_name: `Hob Cooking zone ${n} residual heat`,
+        options: ["none", "low", "medium", "high"] }, { translation_key: `plate_${n}_remaining_heat` }],
+    ]),
+  ]);
+  const { card, html } = render(hob);
+  const zones = card._r.ent.zones;
+  assert.equal(zones.length, 3);
+  assert.deepEqual(plain(zones.map((z) => z.timer)), [1, 2, 3].map((n) => `sensor.hob_cooking_zone_${n}_timer_remaining`));
+  assert.ok(zones.every((z) => !z.state && !z.ids.some((id) => id.endsWith("_residual_heat"))));
+  assert.match(html, /data-tick="zone"[^>]*>.*12 min left/);
+  assert.match(html, /data-tick="zone"[^>]*>.*25 min left/);
+  assert.equal((html.match(/data-tick="zone"/g) || []).length, 2);
+});
+
 const OP_OPTIONS = ["inactive", "ready", "delayedstart", "run", "pause", "actionrequired", "finished", "error", "aborting"];
 const hcLocal = (op = "run", door = "off") =>
   device("homeconnect_ws", { manufacturer: "Bosch", model: "Dishwasher" }, [
