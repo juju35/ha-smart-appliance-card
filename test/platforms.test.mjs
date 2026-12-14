@@ -685,6 +685,35 @@ test("LG ThinQ: type in the model, step as status, Start through the operation s
   assert.equal(hcNormState("lg_thinq", "power_off"), "off");
 });
 
+test("LG ThinQ dryer: on while its state says so, power switch stuck off, write-only operation select (#149)", async () => {
+  const ops = { options: ["start", "stop", "power_off", "wake_up"] };
+  const hass = device("lg_thinq", { manufacturer: "LGE", model: "RH90V9_WW (DEVICE_DRYER)" }, [
+    ["sensor.dryer_current_status", "running", { options: ["power_off", "initial", "running", "end"] }, { translation_key: "current_state" }],
+    ["sensor.dryer_remaining_time", inMinutes(40), { device_class: "timestamp" }, { translation_key: "remain" }],
+    ["sensor.dryer_total", "150", { unit_of_measurement: "min" }, { translation_key: "total" }],
+    ["select.dryer_operation", "unknown", ops, { translation_key: "operation_mode" }],
+    ["switch.dryer_power", "off", {}, { translation_key: "operation_power" }],
+    ["binary_sensor.dryer_remote_start", "on", {}, { translation_key: "remote_control_enabled" }],
+  ]);
+  const { card, html } = render(hass);
+  assert.match(html, /class="power on"/, "on while a program runs, whatever the switch says");
+  assert.match(html, /data-action="stop"/, "Stop through the write-only select");
+  card._power();
+  await new Promise((r) => setTimeout(r));
+  assert.deepEqual(plain(hass.calls[0]), ["switch", "turn_off", { entity_id: "switch.dryer_power" }]);
+  hass.states["sensor.dryer_current_status"] = st("initial", { options: ["power_off", "initial", "running", "end"] });
+  const ready = render(hass);
+  assert.match(ready.html, /data-action="start"/, "Start through the write-only select");
+  ready.card._start();
+  await new Promise((r) => setTimeout(r));
+  assert.deepEqual(plain(hass.calls[1]), ["select", "select_option", { entity_id: "select.dryer_operation", option: "start" }]);
+  hass.states["select.dryer_operation"] = st("unavailable", ops);
+  assert.doesNotMatch(render(hass).html, /data-action="start"/, "not while the select is unavailable");
+  hass.states["sensor.dryer_current_status"] = st("power_off", { options: ["power_off", "initial", "running", "end"] });
+  hass.states["switch.dryer_power"] = st("on");
+  assert.match(render(hass).html, /class="power"/, "off when its state says power_off");
+});
+
 test("SmartThings: machine and job states, start, pause and stop on the operating state select", async () => {
   const hass = device("smartthings", { manufacturer: "Samsung Electronics", model: "WW90T" }, [
     ["sensor.washer_machine_state", "run", { options: ["pause", "run", "stop"] }, { translation_key: "washer_machine_state" }],
