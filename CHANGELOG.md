@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.20.0 - 2026-12-14
+
+### Features
+- **Miele@LAN support** ([#145](https://github.com/juju35/ha-smart-appliance-card/issues/145)): Miele appliances reached on the local network by the [Miele@LAN](https://github.com/tiehfood/ha-miele-at-lan) custom integration get the same card as with the built-in Miele integration. One role table serves both: the type comes from the device model ("Washing Machine", "Washer-Dryer"…), the states are Miele's, the progress and finish time come from its elapsed and remaining minutes (whatever unit they are shown in), **Start** and **Stop** press its *Start* and *Stop (remote)* buttons (an oven's *Stop program*), a dishwasher's **Pause / Resume** its own buttons, and its power switch is used where the appliance has one. Its remote control setting (an enum sensor: *disabled*, *enabled but not possible*, *full*) is read like a remote control binary sensor, its hob zone powers are the hob's zones, and its *Wake* button is left alone. A Miele washer-dryer named "Washer-Dryer" is no longer taken for a tumble dryer.
+
 ## 2.19.0 - 2026-12-12
 
 ### Features

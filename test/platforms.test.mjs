@@ -79,6 +79,184 @@ test("Miele: paused resumes with Start, not connected is offline", async () => {
   assert.match(off, /Unavailable/);
 });
 
+// Miele@LAN (tiehfood/ha-miele-at-lan): Miele's states, its own keys, times in minutes, remote control as an enum sensor.
+const MIELE_LAN_STATUS = ["autocleaning", "default", "failure", "idle", "in_use", "locked", "not_connected", "off", "on", "pause",
+  "program_ended", "program_interrupted", "programmed", "reserved", "rinse_hold", "service", "superfreezing", "waiting_to_start", "unknown"];
+const REMOTE = { device_class: "enum", options: ["disabled", "enabled_but_not_possible", "full", "unknown"] };
+const mieleLanWasher = (status = "in_use", extra = []) =>
+  device("miele_lan", { name: "WCI660", manufacturer: "Miele", model: "Washing Machine", model_id: "WCI660" }, [
+    ["sensor.wci660_status", status, { device_class: "enum", options: MIELE_LAN_STATUS }, { translation_key: "status" }],
+    ["sensor.wci660_program_id", "cottons", {}, { translation_key: "program_id" }],
+    ["sensor.wci660_program_phase", "rinses", {}, { translation_key: "program_phase" }],
+    ["sensor.wci660_remaining", "45", { unit_of_measurement: "min", device_class: "duration" }, { translation_key: "remaining_minutes" }],
+    ["sensor.wci660_elapsed", "15", { unit_of_measurement: "min", device_class: "duration" }, { translation_key: "elapsed_minutes" }],
+    ["sensor.wci660_progress", "25", { unit_of_measurement: "%" }, { translation_key: "progress" }],
+    ["sensor.wci660_finish_time", inMinutes(45), { device_class: "timestamp" }, { translation_key: "finish_time" }],
+    ["sensor.wci660_spin_speed", "1400", { unit_of_measurement: "rpm" }, { translation_key: "spin_speed" }],
+    ["sensor.wci660_remote_control", "full", REMOTE, { translation_key: "remote_control", entity_category: "diagnostic" }],
+    ["sensor.wci660_wifi_signal", "-60", { unit_of_measurement: "dBm" }, { translation_key: "wifi_signal", entity_category: "diagnostic" }],
+    ["binary_sensor.wci660_door", "off", { device_class: "door" }, { translation_key: "door_open" }],
+    ["binary_sensor.wci660_mobile_start", "on", {}, { translation_key: "mobile_start" }],
+    ["binary_sensor.wci660_running", "on", { device_class: "running" }, { translation_key: "running" }],
+    ["button.wci660_wake", "unknown", {}, { translation_key: "wake" }],
+    ["button.wci660_start", "unknown", {}, { translation_key: "start_process" }],
+    ["button.wci660_stop_remote", "unknown", {}, { translation_key: "stop_process" }],
+    ...extra,
+  ]);
+
+test("Miele@LAN washer: type from the model, its keys found, the Wake button left alone", () => {
+  const hass = mieleLanWasher();
+  assert.equal(hcKindOf(hass, "a1"), "washer");
+  const { card, html } = render(hass);
+  const ent = card._r.ent;
+  assert.equal(card._r.platform, "miele_lan");
+  assert.equal(ent.operation_state, "sensor.wci660_status");
+  assert.equal(ent.remaining, "sensor.wci660_remaining");
+  assert.equal(ent.elapsed, "sensor.wci660_elapsed");
+  assert.equal(ent.finish_time, "sensor.wci660_finish_time");
+  assert.equal(ent.start, "button.wci660_start");
+  assert.equal(ent.stop, "button.wci660_stop_remote");
+  assert.equal(ent.remote_start, "binary_sensor.wci660_mobile_start");
+  assert.equal(ent.remote_control, "sensor.wci660_remote_control");
+  assert.equal(ent.door, "binary_sensor.wci660_door");
+  assert.equal(ent.pause, undefined, "no Pause on a washer");
+  assert.equal(ent.power, undefined, "no power switch before its DOP2 read");
+  assert.equal(ent.progress, undefined, "progress worked out as for Miele");
+  assert.match(html, /25<small> %<\/small>/, "15 min elapsed, 45 left");
+  assert.match(html, /Rinses/, "the phase says more than Running");
+  assert.match(html, /Door closed/);
+  assert.match(html, /title="Miele"/, "Miele badge");
+  assert.doesNotMatch(html, /data-action="pause"/);
+  assert.doesNotMatch(html, /wake/i);
+});
+
+test("Miele@LAN washer: drawn exactly as the same Miele washer", () => {
+  // The Miele fixture's entities, keyed the Miele@LAN way, with its extra entities (Wake, diagnostics, progress…).
+  const lanKeys = { remaining_time: "remaining_minutes", elapsed_time: "elapsed_minutes", start: "start_process", stop: "stop_process",
+    pause: "pause_process", power: "power_switch" };
+  for (const status of ["in_use", "pause", "program_ended", "off"]) {
+    const m = miele(status);
+    const lan = miele(status);
+    for (const e of Object.values(lan.entities)) {
+      e.platform = "miele_lan";
+      if (lanKeys[e.translation_key]) e.translation_key = lanKeys[e.translation_key];
+    }
+    const extra = [
+      ["sensor.washing_machine_progress", "75", { unit_of_measurement: "%" }, { translation_key: "progress" }],
+      ["sensor.washing_machine_remote_control", "full", REMOTE, { translation_key: "remote_control", entity_category: "diagnostic" }],
+      ["sensor.washing_machine_wifi_signal", "-60", { unit_of_measurement: "dBm" }, { translation_key: "wifi_signal", entity_category: "diagnostic" }],
+      ["button.washing_machine_wake", "unknown", {}, { translation_key: "wake" }],
+    ];
+    for (const [id, state, attributes, extraReg] of extra) {
+      lan.states[id] = st(state, attributes);
+      lan.entities[id] = { entity_id: id, device_id: "a1", platform: "miele_lan", ...extraReg };
+    }
+    lan.devices.a1.model = "Washing Machine";
+    // Each card numbers its SVG gradients: the only difference allowed.
+    const html = (h) => render(h).html.replace(/\bhc\d+-/g, "hc-");
+    assert.equal(html(lan), html(m), status);
+  }
+});
+
+test("Miele@LAN: states folded like Miele's, Start and Stop pressed, Mobile Start off greys Start", async () => {
+  for (const [raw, norm] of [["in_use", "run"], ["program_ended", "finished"], ["programmed", "ready"], ["waiting_to_start", "delayedstart"],
+    ["pause", "pause"], ["rinse_hold", "actionrequired"], ["failure", "error"], ["not_connected", "unavailable"], ["locked", "ready"], ["off", "off"]]) {
+    assert.equal(hcNormState("miele_lan", raw), norm, raw);
+    assert.equal(hcNormState("miele_lan", raw), hcNormState("miele", raw), `${raw} as for Miele`);
+  }
+  const ready = mieleLanWasher("programmed");
+  const { card } = render(ready);
+  card._send("start");
+  await new Promise((r) => setTimeout(r));
+  assert.deepEqual(plain(ready.calls[0]), ["button", "press", { entity_id: "button.wci660_start" }]);
+  const running = mieleLanWasher();
+  render(running).card._send("stop");
+  await new Promise((r) => setTimeout(r));
+  assert.deepEqual(plain(running.calls[0]), ["button", "press", { entity_id: "button.wci660_stop_remote" }]);
+  const noMobile = mieleLanWasher("programmed");
+  noMobile.states["binary_sensor.wci660_mobile_start"] = st("off");
+  assert.match(render(noMobile).html, /data-action="start" disabled/);
+  assert.match(render(mieleLanWasher("not_connected")).html, /Unavailable/);
+});
+
+test("Miele@LAN: times in hours too, remote control disabled read as local control", () => {
+  const hass = mieleLanWasher("in_use");
+  hass.states["sensor.wci660_remaining"] = st("0.75", { unit_of_measurement: "h", device_class: "duration" });
+  hass.states["sensor.wci660_elapsed"] = st("0.25", { unit_of_measurement: "h", device_class: "duration" });
+  assert.match(render(hass).html, /25<small> %<\/small>/);
+  const { card } = render(mieleLanWasher());
+  assert.equal(card._localControl(card._r.ent), false, "full remote control");
+  for (const v of ["disabled", "enabled_but_not_possible"]) {
+    const h = mieleLanWasher();
+    h.states["sensor.wci660_remote_control"] = st(v, REMOTE);
+    const c = render(h).card;
+    assert.equal(c._localControl(c._r.ent), true, v);
+  }
+});
+
+const mieleLanDishwasher = (status = "in_use") =>
+  device("miele_lan", { name: "G7655", manufacturer: "Miele", model: "Dishwasher", model_id: "G7655" }, [
+    ["sensor.g7655_status", status, { device_class: "enum", options: MIELE_LAN_STATUS }, { translation_key: "status" }],
+    ["sensor.g7655_program_id", "eco", {}, { translation_key: "program_id" }],
+    ["sensor.g7655_program_phase", "main_wash", {}, { translation_key: "program_phase" }],
+    ["sensor.g7655_remaining", "60", { unit_of_measurement: "min", device_class: "duration" }, { translation_key: "remaining_minutes" }],
+    ["sensor.g7655_elapsed", "60", { unit_of_measurement: "min", device_class: "duration" }, { translation_key: "elapsed_minutes" }],
+    ["binary_sensor.g7655_door", "off", { device_class: "door" }, { translation_key: "door_open" }],
+    ["button.g7655_wake", "unknown", {}, { translation_key: "wake" }],
+    ["button.g7655_start", "unknown", {}, { translation_key: "start_process" }],
+    ["button.g7655_stop", "unknown", {}, { translation_key: "stop_process" }],
+    ["button.g7655_pause", "unknown", {}, { translation_key: "pause_process" }],
+    ["button.g7655_resume", "unknown", {}, { translation_key: "resume_process" }],
+    ["switch.g7655_power", "on", {}, { translation_key: "power_switch" }],
+  ]);
+
+test("Miele@LAN dishwasher: Pause and Resume buttons pressed, power switch found", async () => {
+  const hass = mieleLanDishwasher();
+  assert.equal(hcKindOf(hass, "a1"), "dishwasher");
+  const { card, html } = render(hass);
+  assert.equal(card._r.ent.power, "switch.g7655_power");
+  assert.match(html, /50<small> %<\/small>/);
+  card._send("pause");
+  await new Promise((r) => setTimeout(r));
+  assert.deepEqual(plain(hass.calls[0]), ["button", "press", { entity_id: "button.g7655_pause" }]);
+  const paused = mieleLanDishwasher("pause");
+  const p = render(paused);
+  assert.match(p.html, /data-action="resume"/);
+  p.card._send("resume");
+  await new Promise((r) => setTimeout(r));
+  assert.deepEqual(plain(paused.calls[0]), ["button", "press", { entity_id: "button.g7655_resume" }]);
+});
+
+test("Miele@LAN: types from its model labels", () => {
+  const kind = (model) => hcKindOf(device("miele_lan", { manufacturer: "Miele", model }, [
+    ["sensor.x_status", "off", { options: MIELE_LAN_STATUS }, { translation_key: "status" }]]), "a1");
+  assert.equal(kind("Washer-Dryer"), "washer_dryer");
+  assert.equal(kind("Tumble Dryer"), "dryer");
+  assert.equal(kind("Dishwasher"), "dishwasher");
+  assert.equal(kind("Oven"), "oven");
+  assert.equal(kind("Combi Steam Oven"), "oven");
+  assert.equal(kind("Microwave"), "microwave");
+  assert.equal(kind("Hob with Extractor"), "hob");
+  assert.equal(kind("Coffee System"), "coffee_maker");
+  assert.equal(kind("Hood"), "hood");
+  assert.equal(kind("Fridge-Freezer"), "fridge");
+  assert.equal(kind("Freezer"), "freezer");
+  assert.equal(kind("Wine Cabinet"), "wine_cooler");
+});
+
+test("Miele@LAN hob: its zone powers are the zones, off and residual heat not cooking", () => {
+  const hob = device("miele_lan", { name: "Hob", manufacturer: "Miele", model: "Hob" }, [
+    ["sensor.hob_status", "in_use", { options: MIELE_LAN_STATUS }, { translation_key: "status" }],
+    ["sensor.hob_plate_1_step", "4", { friendly_name: "Hob Cooking zone 1 power" }, { translation_key: "plate_1_step" }],
+    ["sensor.hob_plate_2_step", "off", { friendly_name: "Hob Cooking zone 2 power" }, { translation_key: "plate_2_step" }],
+    ["sensor.hob_plate_3_step", "residual_heat_low", { friendly_name: "Hob Cooking zone 3 power" }, { translation_key: "plate_3_step" }],
+  ]);
+  const { card, html } = render(hob);
+  assert.equal(card._r.ent.zones.length, 3);
+  assert.match(html, /<span class="zv">4<\/span>/);
+  assert.equal(card._r.ent.zones.filter((z) => card._zoneOn(z)).length, 1);
+});
+
 const OP_OPTIONS = ["inactive", "ready", "delayedstart", "run", "pause", "actionrequired", "finished", "error", "aborting"];
 const hcLocal = (op = "run", door = "off") =>
   device("homeconnect_ws", { manufacturer: "Bosch", model: "Dishwasher" }, [

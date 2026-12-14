@@ -97,26 +97,34 @@ export var HC_COMMON_ROLES = {
   child_lock: { domain: 'switch', keys: ['child_lock', 'switch_child_lock'] },
 };
 
+// Miele's roles, shared by the built-in integration and Miele@LAN (key lists hold both namings).
+export var HC_MIELE_ROLES = {
+  operation_state: { domain: 'sensor', keys: ['status'], test: (s) => (s.attributes.options || []).indexOf('in_use') >= 0 },
+  program: { domain: 'sensor', keys: ['program_id'] },
+  phase: { domain: 'sensor', keys: ['program_phase'] },
+  remaining: { domain: 'sensor', keys: ['remaining_time', 'remaining_minutes'] },
+  elapsed: { domain: 'sensor', keys: ['elapsed_time', 'elapsed_minutes'] },
+  finish_time: { domain: 'sensor', keys: ['finish', 'finish_time'], test: hcIsTimestamp },
+  door: { domain: 'binary_sensor', keys: [], test: hcIsDoor },
+  start: { domain: 'button', keys: ['start', 'start_process'] },
+  stop: { domain: 'button', keys: ['stop', 'stop_process', 'stop_program'] },
+  pause: { domain: 'button', keys: ['pause', 'pause_process'] },
+  resume: { domain: 'button', keys: ['resume_process'] },
+  power: { domain: 'switch', keys: ['power', 'power_switch'] },
+  remote_start: { domain: 'binary_sensor', keys: ['mobile_start'] },
+  remote_control: { domain: 'binary_sensor', keys: ['remote_control'] },
+};
 // The other integrations, role by role. They name things differently and some have no translation key at
 // all (doors, a few temperatures), so attributes do the rest. The registry the frontend gets has no
 // unique_id, so the entity_id suffix is the last resort.
 export var HC_PLATFORM_ROLES = {
   home_connect: HC_ROLES,
-  miele: {
-    operation_state: { domain: 'sensor', keys: ['status'], test: (s) => (s.attributes.options || []).indexOf('in_use') >= 0 },
-    program: { domain: 'sensor', keys: ['program_id'] },
-    phase: { domain: 'sensor', keys: ['program_phase'] },
-    remaining: { domain: 'sensor', keys: ['remaining_time'] },
-    elapsed: { domain: 'sensor', keys: ['elapsed_time'] },
-    finish_time: { domain: 'sensor', keys: ['finish'], test: hcIsTimestamp },
-    door: { domain: 'binary_sensor', keys: [], test: hcIsDoor },
-    start: { domain: 'button', keys: ['start'] },
-    stop: { domain: 'button', keys: ['stop'] },
-    pause: { domain: 'button', keys: ['pause'] },
-    power: { domain: 'switch', keys: ['power'] },
-    remote_start: { domain: 'binary_sensor', keys: ['mobile_start'] },
-    remote_control: { domain: 'binary_sensor', keys: ['remote_control'] },
-  },
+  // Miele (built in) and Miele@LAN (tiehfood/ha-miele-at-lan, local network): the same states and entities, named
+  // their own way. Miele@LAN gives times in minutes, its finish time as `finish_time`, its buttons as `*_process` (a
+  // dishwasher's Pause and Resume; an oven's Stop is `stop_program`), its power switch as `power_switch`, and its remote
+  // control setting as an enum sensor (below).
+  miele: HC_MIELE_ROLES,
+  miele_lan: Object.assign({}, HC_MIELE_ROLES, { remote_control: { domain: 'sensor', keys: ['remote_control'] } }),
   smartthings: {
     operation_state: { domain: 'sensor', keys: ['washer_machine_state', 'dryer_machine_state', 'dishwasher_machine_state',
       'oven_machine_state', 'oven_machine_state_cavity_01'] },
@@ -334,12 +342,14 @@ export var HC_STATE_MAPS = {
     user_paused: 'pause', finished: 'finished', clean: 'finished', anti_wrinkle: 'finished', interrupted: 'ready', force_stopped: 'ready',
   },
 };
+// Miele@LAN: Miele's states (plus `default` and `locked`, left to the default).
+HC_STATE_MAPS.miele_lan = HC_STATE_MAPS.miele;
 // WashData states the card shows in WashData's own words, though folded into another state (Clean, Anti-wrinkle…).
 export var HC_WASHDATA_OWN_LABEL = ['clean', 'anti_wrinkle', 'interrupted', 'force_stopped'];
 // A hOn dishwasher numbers its modes its own way: 3 is a delayed start, 5 a delayed start cancelled.
 export var HC_HON_DISHWASHER = { 0: 'off', 1: 'ready', 2: 'run', 3: 'delayedstart', 5: 'ready', 6: 'error', 7: 'finished' };
 // Unknown values of these integrations are steps of a running program (LG "spinning", Whirlpool "cycle_rinsing"…).
-export var HC_STATE_DEFAULT = { lg_thinq: 'run', whirlpool: 'run', matter: 'run', miele: 'ready', hon: 'ready', ha_washdata: 'ready' };
+export var HC_STATE_DEFAULT = { lg_thinq: 'run', whirlpool: 'run', matter: 'run', miele: 'ready', miele_lan: 'ready', hon: 'ready', ha_washdata: 'ready' };
 
 // `kind`: the appliance type, for the integrations that number their states per type (hOn).
 export function hcNormState(platform, raw, phase, kind) {
@@ -507,10 +517,10 @@ export function hcTempPairs(ids) {
 export var HC_TOO_WARM = { fridge: { '°C': 8, '°F': 46 }, freezer: { '°C': -12, '°F': 10 } };
 export var HC_FREEZER_WORDS = /freez|congel|gefrier|congela|vries|zamra/i;
 
-// A hob's cooking zones: one per power level (LG ThinQ's per-location power level, Miele's plates), else one per
-// per-location state; each zone's state and timer joined to it by the longest shared entity_id start (the location's
+// A hob's cooking zones: one per power level (LG ThinQ's per-location power level, Miele's plates, Miele@LAN's zone
+// powers), else one per per-location state; each zone's state and timer joined to it by the longest shared entity_id start (the location's
 // slug: `number.hob_left_front_power_level` with `sensor.hob_left_front_remaining_time`). At most 8 zones.
-export var HC_ZONE_LEVEL = /^(power_level|plate)(_for_location)?$/;
+export var HC_ZONE_LEVEL = /^(power_level|plate|plate_\d+_step)(_for_location)?$/;
 export function hcZoneIds(hass, list) {
   var key = (e) => e.translation_key || '';
   var isTimer = (s) => ['timestamp', 'duration'].indexOf(s.attributes.device_class) >= 0 || HC_MINUTES[s.attributes.unit_of_measurement] != null;
@@ -540,7 +550,7 @@ export function hcZoneIds(hass, list) {
 // Appliance type, from the device itself where the integration says it (Miele's model, LG's device type), else
 // from what its entities are: the Home Connect programs, then the keys only one kind of appliance has.
 export var HC_MIELE_MODELS = [
-  [/washer dryer/i, 'washer_dryer'], [/washing machine/i, 'washer'], [/tumble dryer|dryer/i, 'dryer'], [/dishwasher/i, 'dishwasher'],
+  [/washer[\s-]dryer/i, 'washer_dryer'], [/washing machine/i, 'washer'], [/tumble dryer|dryer/i, 'dryer'], [/dishwasher/i, 'dishwasher'],
   [/^microwave/i, 'microwave'], [/oven|steam/i, 'oven'], [/coffee/i, 'coffee_maker'], [/hood/i, 'hood'], [/hob/i, 'hob'],
   [/wine/i, 'wine_cooler'], [/fridge|refrigerator/i, 'fridge'], [/freezer/i, 'freezer'],
 ];
@@ -637,7 +647,8 @@ export function hcDetectKind(hass, deviceId, list) {
   var platform = hcPlatform(list);
   if (platform !== 'home_connect' && !list.some((e) => e.platform === platform)) return null;
   var dev = hass.devices?.[deviceId] || {};
-  if (platform === 'miele') {
+  // Miele@LAN names the model after the device type too ("Washing Machine", "Washer-Dryer"…).
+  if (platform === 'miele' || platform === 'miele_lan') {
     var hit = HC_MIELE_MODELS.find((m) => m[0].test(dev.model || ''));
     if (hit) return hit[1];
   }
