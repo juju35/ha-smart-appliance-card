@@ -583,7 +583,7 @@ export class HomeConnectBaseCard extends HTMLElement {
         ? { domain: 'select', service: 'select_option', data: { entity_id: ent.active_program, option: this._val(ent.selected_program) } } : null;
     }
     // Miele and LocalThings resume with their Start button.
-    var btnId = ent[action] || (action === 'resume' && (r.platform === 'miele' || r.platform === 'localthings') ? ent.start : undefined);
+    var btnId = ent[action] || (action === 'resume' && ['miele', 'miele_lan', 'localthings'].indexOf(r.platform) >= 0 ? ent.start : undefined);
     // A button entity stays `unknown` until first pressed: only `unavailable` (or no state at all) rules it out.
     var v = this._val(btnId);
     if (btnId && v !== undefined && v !== 'unavailable') return { domain: 'button', service: 'press', data: { entity_id: btnId } };
@@ -1005,7 +1005,8 @@ export class HomeConnectBaseCard extends HTMLElement {
 
   _zoneOn(z) {
     var lv = this._zoneLevel(z);
-    if (lv) return lv.n == null ? true : lv.n > 0;
+    // Miele@LAN's zone off or only still hot (`off`, `residual_heat_low`…).
+    if (lv) return lv.n == null ? !/^(off|residual_heat_)/.test(this._val(z.level)) : lv.n > 0;
     var st = this._val(z.state);
     return !!(st && this._avail(z.state) && ['power_off', 'off', 'initial', 'standby', 'sleep'].indexOf(st) < 0);
   }
@@ -1792,7 +1793,8 @@ export class HomeConnectBaseCard extends HTMLElement {
     this.dispatchEvent(new CustomEvent('hass-more-info', { detail: { entityId }, bubbles: true, composed: true }));
   }
 
-  _localControl(ent) { return !!ent.remote_control && this._val(ent.remote_control) === 'off'; }
+  // Remote control off: a binary sensor off, or Miele@LAN's setting `disabled` / `enabled_but_not_possible`.
+  _localControl(ent) { return !!ent.remote_control && ['off', 'disabled', 'enabled_but_not_possible'].indexOf(this._val(ent.remote_control)) >= 0; }
 
   _showError(key, err) {
     clearTimeout(this._errorTimer);
