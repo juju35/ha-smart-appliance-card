@@ -328,6 +328,8 @@ add("cmc", "select.espresso_selected_program", "selected_program", "consumer_pro
 add("cmc", "sensor.espresso_coffee_counter", "coffee_counter", "2417", { state_class: "total_increasing" });
 add("cmc", "sensor.espresso_beans_used", "beans_used", "31421", { unit_of_measurement: "g", state_class: "total_increasing" });
 add("cmc", "sensor.espresso_coffee_water_used", "coffee_water_used", "543.825", { unit_of_measurement: "L", state_class: "total_increasing" });
+add("cmc", "sensor.espresso_ristretto_espresso_counter", "ristretto_espresso_counter", "519", { state_class: "total_increasing" });
+add("cmc", "sensor.espresso_lungo_counter", "lungo_counter", "318", { state_class: "total_increasing" });
 add("cmc", "sensor.espresso_bean_container_level", "bean_container_level", "35", { unit_of_measurement: "%" });
 add("cmc", "sensor.espresso_water_tank_level", "water_tank_level", "60", { unit_of_measurement: "%" });
 add("cmc", "sensor.espresso_grounds_container_level", "grounds_container_level", "80", { unit_of_measurement: "%" });
@@ -488,12 +490,19 @@ const ws = `window.__ws = async (msg) => {
   // a cup), then this morning's 4 cups.
   if (msg.entity_ids[0] === "sensor.espresso_coffee_counter") {
     const day = (k) => { const d = new Date(); d.setHours(20, 0, 0, 0); d.setDate(d.getDate() - k); return d.getTime() / 1000; };
-    const per = { "sensor.espresso_coffee_counter": [1, 2380, 0], "sensor.espresso_beans_used": [13, 30940, 0], "sensor.espresso_coffee_water_used": [0.225, 535.5, 3] };
+    const cups = [5, 6, 3, 7, 4, 8];
+    const per = {
+      "sensor.espresso_coffee_counter": [2380, cups, 0],
+      "sensor.espresso_beans_used": [30940, cups.map((n) => n * 13), 0],
+      "sensor.espresso_coffee_water_used": [535.5, cups.map((n) => n * 0.225), 3],
+      "sensor.espresso_ristretto_espresso_counter": [500, [3, 3, 1, 4, 2, 4], 0],
+      "sensor.espresso_lungo_counter": [300, [2, 3, 2, 3, 2, 4], 0],
+    };
     return Object.fromEntries(msg.entity_ids.map((id) => {
-      const [k, start, digits] = per[id];
-      let cups = 0;
-      const rows = [{ s: start.toFixed(digits), lu: day(7) }];
-      [5, 6, 3, 7, 4, 8].forEach((n, i) => { cups += n; rows.push({ s: (start + cups * k).toFixed(digits), lu: day(6 - i) }); });
+      const [start, days, digits] = per[id];
+      let v = start;
+      const rows = [{ s: v.toFixed(digits), lu: day(7) }];
+      days.forEach((n, i) => { v += n; rows.push({ s: v.toFixed(digits), lu: day(6 - i) }); });
       return [id, rows];
     }));
   }
@@ -631,7 +640,7 @@ await render(
     // The coffee machine's consumption: the day's cups, beans and water, its containers, descaling and the week.
     ...["light", "dark"].map((theme) => ({
       file: theme === "light" ? "coffee-machine-consumption" : "coffee-machine-consumption-dark", type: "smart-appliance-card", device: "cmc", theme, width: 460,
-      config: { bean_dose: 13, descale_every: 200, hopper_capacity: 520, tank_capacity: 1.8 },
+      config: {},
     })),
     // LocalThings washer (#137): program options, the Settings button, then the Settings window open.
     ...["light", "dark"].flatMap((theme) => [
