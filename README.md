@@ -238,11 +238,11 @@ entities:
 | `energy_price_entity` | both | — | A sensor giving the price per kWh (current tariff, Tempo…), used instead of `energy_price` |
 | `show_water` | both | `true` | Water chip of the running or last cycle (24 h), when the appliance has a water meter (*Last cycle: 52 L*) |
 | `show_settings` | both | `true` | LocalThings washers and dryers: the **Settings** button on the *Options* title, opening a window with the appliance's settings (dosing, sounds, lights…) before a program starts |
-| `bean_dose` | full | `8` (g) | Coffee machines: the beans of a cup, for the day's beans when the machine has no bean counter (*≈ 24 g*, marked *estimated*) and the cups left in the hopper |
+| `bean_dose` | full | `7` (g) | Coffee machines: the beans of a cup, for the day's beans when the machine has no bean counter (*≈ 24 g*, marked *estimated*) and the cups left in the hopper |
 | `water_dose` | full | `0.15` (L) | Coffee machines: the water of a cup, for the day's water when the machine has no water counter |
-| `hopper_capacity` | full | — | Coffee machines: the bean hopper's capacity in grams, to show the cups left under its gauge (*≈ 14 cups*) |
-| `tank_capacity` | full | — | Coffee machines: the water tank's capacity in litres, to show the water left under its gauge (*1.1 L*) |
-| `descale_every` | full | — | Coffee machines: the cups between two descalings (*every 200 cups*), for the bar of the descaling countdown |
+| `hopper_capacity` | full | `250` (g) | Coffee machines: the bean hopper's capacity in grams, for the cups left under its gauge (*≈ 12 cups*) |
+| `tank_capacity` | full | `1.8` (L) | Coffee machines: the water tank's capacity in litres, for the water left under its gauge (*1.1 L*) |
+| `descale_every` | full | `200` | Coffee machines: the cups between two descalings (*every 200 cups*), for the bar of the descaling countdown and the *Descale soon* pill |
 | `zoom` | mini | `true` | Detail button at the top right that unfolds the full card (a click elsewhere folds it back) |
 | `language` | both | Auto | Force language: `fr`, `en`, `de`, `es`, `sr`, `sr-Latn`, `it`, `nl`, `pt`, `pl`, `ro`, `da`, `sv`, `bg`, `ru`, `uk`, `hu`, `sk`, `cs`, `sl`, `lv` or `el` (auto-detects from HA settings) |
 | `entities` | both | Auto | Override detected entities (see below) |
@@ -333,8 +333,8 @@ Every other `switch` and `select` of the device is shown as a program option (or
 
 ### Coffee machine consumption
 
-On a coffee machine, the full card adds, under its header:
-- **Cups today**, **Beans** and **Water**: the day's rise of the machine's counters; without bean or water counter, the cups times `bean_dose` / `water_dose`, marked *estimated*
+On a coffee machine, the header shows the state and the day's cups under the title (*Ready · 4 cups today*), and its pill turns into an amber *Descale soon* (two weeks or the last fifth of `descale_every` left at your pace; a red *Descale now* when due). The full card adds, under the header:
+- **Cups today**, with the day's drinks when the machine counts each beverage (*2 espresso · 2 long*: Home Connect, Jura, Melitta…), **Beans** and **Water**: the day's rise of the machine's counters; without bean or water counter, the cups times `bean_dose` / `water_dose`, marked *estimated*
 - the **Bean hopper**, **Water tank** and **Grounds** gauges, amber when low, the grounds red when nearly full
 - **Descaling**: the cups left, the days they make at your pace (the mean of the last full days), the last descaling and, with `descale_every`, a bar
 - **Cups · 7 days**: one bar a day from the recorder (today highlighted), with the week's cups and beans
@@ -342,13 +342,15 @@ On a coffee machine, the full card adds, under its header:
 
 Each part shows only when its entity exists. Days are counted in Home Assistant's time zone.
 
+No option is needed; the defaults (7 g a cup, a 250 g hopper, a 1.8 L tank, descaling every 200 cups) can be set to your machine's:
+
 ```yaml
 type: custom:smart-appliance-card
 device_id: <your coffee machine>
-bean_dose: 13
-hopper_capacity: 520
-tank_capacity: 1.8
-descale_every: 200
+bean_dose: 9
+hopper_capacity: 300
+tank_capacity: 1.4
+descale_every: 250
 ```
 
 ### Legacy card types
