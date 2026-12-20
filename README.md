@@ -63,6 +63,7 @@ Pick the appliance: the card works out its type and its brand, and finds all its
 - Entities of your own: chips for other sensors (`sensors`), a *Commands* section with drop-downs, switches, buttons and scripts (`commands`), and the power or energy of a smart plug in place of the appliance's (`entities.watts`, `entities.energy`)
 - A reminder chip when a program has finished and the door hasn't been opened since ("Finished 25 minutes ago, door still closed")
 - Energy per cycle: with an energy meter on the appliance (or a smart plug's, set as `entities.energy`), *This cycle: 0.6 kWh* while a program runs, then *Last cycle: 0.9 kWh*, with its cost when a price is set; and the water per cycle next to it, with a water meter on the appliance (*Last cycle: 52 L*)
+- Coffee machine consumption: the cups, beans and water of the day, the bean hopper, water tank and grounds container as gauges, the descaling countdown in cups and in days at your own pace with the last descaling, the cups of the last seven days, and **Start descaling** / **Grounds emptied** buttons — each part only when the machine gives its entity (see [Coffee machine consumption](#coffee-machine-consumption))
 - A click on a chip (door, temperature, alert…) opens the more-info dialog of its entity
 - Visual editor in the dashboard UI (no YAML needed)
 - English, French, German, Spanish, Serbian (Cyrillic and Latin), Italian, Dutch, European Portuguese, Polish, Romanian, Danish, Swedish, Bulgarian, Russian, Ukrainian, Hungarian, Slovak, Czech, Slovenian, Latvian and Greek, follows the Home Assistant language
@@ -73,7 +74,7 @@ Pick the appliance: the card works out its type and its brand, and finds all its
 
 | Integration | Appliances | What the cards show |
 |---|---|---|
-| <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/images/home_connect.png" alt="" width="16"> [Home Connect](https://www.home-assistant.io/integrations/home_connect/) (built in) — Bosch, Siemens, Neff, Gaggenau, Constructa | Dishwashers, washing machines, tumble dryers, washer-dryers, ovens, microwaves, hobs, coffee machines, cooker hoods, fridges, freezers, wine cabinets | Status, progress, finish time, program picker with its options, **Start** (remote start enabled), **Pause / Resume**, **Stop**, delayed start (*Starts at*, the end while it waits on a washer or dryer), door, salt and rinse aid alerts, i-Dos fill level alerts, coffee machine alerts (descaling and cleaning included), oven temperature, fridge setpoints and super modes, hood fan stage and light |
+| <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/images/home_connect.png" alt="" width="16"> [Home Connect](https://www.home-assistant.io/integrations/home_connect/) (built in) — Bosch, Siemens, Neff, Gaggenau, Constructa | Dishwashers, washing machines, tumble dryers, washer-dryers, ovens, microwaves, hobs, coffee machines, cooker hoods, fridges, freezers, wine cabinets | Status, progress, finish time, program picker with its options, **Start** (remote start enabled), **Pause / Resume**, **Stop**, delayed start (*Starts at*, the end while it waits on a washer or dryer), door, salt and rinse aid alerts, i-Dos fill level alerts, coffee machine alerts (descaling and cleaning included) and consumption (cups from the coffee counter), oven temperature, fridge setpoints and super modes, hood fan stage and light |
 | <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/images/home_connect.png" alt="" width="16"> [Home Connect Local](https://github.com/chris-mc1/homeconnect_local_hass) (custom, local network, no cloud) — Bosch, Siemens, Neff, Gaggenau, Constructa | Same appliances as Home Connect, type read from the device model | Status, progress, time left, program picker with its options, **Start**, **Pause / Resume**, **Stop**, delayed start (start in / finish in), power, door (binary sensor), salt and rinse aid levels, coffee machine tanks, fridge super modes, lights |
 | <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/logos/miele.svg" alt="" width="16"> [Miele](https://www.home-assistant.io/integrations/miele/) (built in) | Washing machines, tumble dryers, washer-dryers, dishwashers, ovens (steam and combi included), microwaves, hobs, coffee machines, cooker hoods, fridges, freezers, wine cabinets | Status and program phase, program, progress and finish time from the elapsed and remaining times, **Start**, **Pause**, **Stop**, power, door, zone temperatures, super cooling and super freezing |
 | <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/logos/miele.svg" alt="" width="16"> [Miele@LAN](https://github.com/tiehfood/ha-miele-at-lan) (custom, local network, no cloud) | Same appliances as Miele, type read from the device model | Same card as with Miele: status and program phase, program, progress and finish time from the elapsed and remaining minutes, **Start** and **Stop** (remote), **Pause / Resume** on dishwashers, power where the appliance has it, door, hob zone powers, zone temperatures; the *Wake* button is left out |
@@ -86,6 +87,8 @@ Pick the appliance: the card works out its type and its brand, and finds all its
 | <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/images/hon.png" alt="" width="16"> [hOn](https://github.com/gvigroux/hon) (custom, cloud) — Haier, Candy, Hoover | Washing machines, washer-dryers, tumble dryers, dishwashers, fridges, wine cabinets, type read from the entities | Machine mode and program phase, program, finish time, progress against the program duration, door, remote control, salt and rinse aid alerts, temperatures. No **Start / Stop** buttons: hOn has none (it starts programs with its `hon.start_program` action) |
 | <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/images/matter.png" alt="" width="16"> [Matter](https://www.home-assistant.io/integrations/matter/) (built in) | Dishwashers, washing machines, tumble dryers (Matter 1.2+) | Operational state and phase, finish time, **Start / Pause / Resume / Stop**, power, program options (set `kind` when the appliance type can't be told from its entities) |
 | <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/images/washdata.png" alt="" width="16"> [WashData](https://github.com/3dg1luk43/ha_washdata) (custom, smart plug) — any brand | Washing machines, tumble dryers, washer-dryers and dishwashers watched through their smart plug's power, type read from the state sensor's icon (set `kind: washer_dryer` for a washer-dryer whose name doesn't say so: `kind` has the last word here) | Cycle state (*Clean* shown as finished, with the *load still inside* reminder), phase, the program WashData recognised, progress, finish time from the time left, **Pause / Resume** (flags the cycle in WashData) and **Stop** (its *Force end cycle*), the last cycle's energy. No **Start**: a plug-monitored appliance can't be started remotely; set `brand` for the appliance's badge |
+
+Coffee machine consumption also works with the custom integrations of De'Longhi, Melitta and Jura machines (and any other) whose entities are named after what they count — `…_total_coffees`, `…_beans_level`, `…_water_tank_level`, `…_grounds_level`, `…_cups_until_descaling`, `…_last_descaling` — or with the `entities` override below.
 
 Air conditioners, purifiers and robot vacuums are left out: they have their own cards.
 
@@ -235,6 +238,11 @@ entities:
 | `energy_price_entity` | both | — | A sensor giving the price per kWh (current tariff, Tempo…), used instead of `energy_price` |
 | `show_water` | both | `true` | Water chip of the running or last cycle (24 h), when the appliance has a water meter (*Last cycle: 52 L*) |
 | `show_settings` | both | `true` | LocalThings washers and dryers: the **Settings** button on the *Options* title, opening a window with the appliance's settings (dosing, sounds, lights…) before a program starts |
+| `bean_dose` | full | `8` (g) | Coffee machines: the beans of a cup, for the day's beans when the machine has no bean counter (*≈ 24 g*, marked *estimated*) and the cups left in the hopper |
+| `water_dose` | full | `0.15` (L) | Coffee machines: the water of a cup, for the day's water when the machine has no water counter |
+| `hopper_capacity` | full | — | Coffee machines: the bean hopper's capacity in grams, to show the cups left under its gauge (*≈ 14 cups*) |
+| `tank_capacity` | full | — | Coffee machines: the water tank's capacity in litres, to show the water left under its gauge (*1.1 L*) |
+| `descale_every` | full | — | Coffee machines: the cups between two descalings (*every 200 cups*), for the bar of the descaling countdown |
 | `zoom` | mini | `true` | Detail button at the top right that unfolds the full card (a click elsewhere folds it back) |
 | `language` | both | Auto | Force language: `fr`, `en`, `de`, `es`, `sr`, `sr-Latn`, `it`, `nl`, `pt`, `pl`, `ro`, `da`, `sv`, `bg`, `ru`, `uk`, `hu`, `sk`, `cs`, `sl`, `lv` or `el` (auto-detects from HA settings) |
 | `entities` | both | Auto | Override detected entities (see below) |
@@ -315,8 +323,33 @@ Keys accepted under `entities`:
 | `energy` | `sensor` | Energy meter (kWh / Wh) for the energy per cycle; a smart plug's works too |
 | `water` | `sensor` | Water meter (L, m³…) for the water per cycle |
 | `watts` | `sensor` | What the appliance draws now (W / kW), shown as a chip while above 0; a smart plug's works too |
+| `cups` | `sensor` | Coffee machines: cup counter (a total that only goes up), for the cups of the day and of the week |
+| `beans_used` / `water_used` | `sensor` | Coffee machines: bean (g / kg) and water (L) counters, for the day's beans and water |
+| `beans_level` / `water_level` / `grounds_level` | `sensor` | Coffee machines: fill level (%) of the bean hopper, water tank and grounds container |
+| `descale_left` / `descale_last` | `sensor` | Coffee machines: cups until descaling, and the date of the last descaling |
+| `descale_button` / `grounds_button` | `button` | Coffee machines: **Start descaling** and **Grounds emptied** |
 
 Every other `switch` and `select` of the device is shown as a program option (or as a setting, on appliances without programs). With LocalThings, the settings that aren't program options (`config` entities such as detergent quantity or sound mode) go to the **Settings** window of washers and dryers instead, and stay out of the card on other appliances.
+
+### Coffee machine consumption
+
+On a coffee machine, the full card adds, under its header:
+- **Cups today**, **Beans** and **Water**: the day's rise of the machine's counters; without bean or water counter, the cups times `bean_dose` / `water_dose`, marked *estimated*
+- the **Bean hopper**, **Water tank** and **Grounds** gauges, amber when low, the grounds red when nearly full
+- **Descaling**: the cups left, the days they make at your pace (the mean of the last full days), the last descaling and, with `descale_every`, a bar
+- **Cups · 7 days**: one bar a day from the recorder (today highlighted), with the week's cups and beans
+- **Start descaling** and **Grounds emptied**, when the machine has these buttons
+
+Each part shows only when its entity exists. Days are counted in Home Assistant's time zone.
+
+```yaml
+type: custom:smart-appliance-card
+device_id: <your coffee machine>
+bean_dose: 13
+hopper_capacity: 520
+tank_capacity: 1.8
+descale_every: 200
+```
 
 ### Legacy card types
 
@@ -375,6 +408,7 @@ Home Connect: a washing machine ready with its program options, and a coffee mac
 | Washing machine | <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/screenshots/washer.png" alt="washing machine" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/screenshots/washer-dark.png" alt="washing machine dark" width="400"> |
 | Washing machine, at work | <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/screenshots/washer-running.gif" alt="washing machine, at work" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/screenshots/washer-running-dark.gif" alt="washing machine, at work dark" width="400"> |
 | Coffee machine | <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/screenshots/coffee-machine.png" alt="coffee machine" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/screenshots/coffee-machine-dark.png" alt="coffee machine dark" width="400"> |
+| Coffee machine, consumption | <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/screenshots/coffee-machine-consumption.png" alt="coffee machine consumption" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/screenshots/coffee-machine-consumption-dark.png" alt="coffee machine consumption dark" width="400"> |
 | Coffee machine, at work | <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/screenshots/coffee-machine-running.gif" alt="coffee machine, at work" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/screenshots/coffee-machine-running-dark.gif" alt="coffee machine, at work dark" width="400"> |
 | Washing machine mini card | <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/screenshots/washer-mini.png" alt="washing machine mini card" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/screenshots/washer-mini-dark.png" alt="washing machine mini card dark" width="400"> |
 | Coffee machine mini card | <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/screenshots/mini-siemens.png" alt="coffee machine mini card" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/screenshots/mini-siemens-dark.png" alt="coffee machine mini card dark" width="400"> |
