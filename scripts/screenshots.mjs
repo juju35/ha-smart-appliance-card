@@ -190,6 +190,9 @@ const icons = {
   "stove": "M6,14H8L11,17H9L6,14M4,4H5V3A1,1 0 0,1 6,2H10A1,1 0 0,1 11,3V4H13V3A1,1 0 0,1 14,2H18A1,1 0 0,1 19,3V4H20A2,2 0 0,1 22,6V19A2,2 0 0,1 20,21V22H17V21H7V22H4V21A2,2 0 0,1 2,19V6A2,2 0 0,1 4,4M18,7A1,1 0 0,1 19,8A1,1 0 0,1 18,9A1,1 0 0,1 17,8A1,1 0 0,1 18,7M14,7A1,1 0 0,1 15,8A1,1 0 0,1 14,9A1,1 0 0,1 13,8A1,1 0 0,1 14,7M20,6H4V10H20V6M4,19H20V12H4V19M6,7A1,1 0 0,1 7,8A1,1 0 0,1 6,9A1,1 0 0,1 5,8A1,1 0 0,1 6,7M13,14H15L18,17H16L13,14Z",
   "microwave": "M4,5A2,2 0 0,0 2,7V17A2,2 0 0,0 4,19H20A2,2 0 0,0 22,17V7A2,2 0 0,0 20,5H4M4,7H16V17H4V7M19,7A1,1 0 0,1 20,8A1,1 0 0,1 19,9A1,1 0 0,1 18,8A1,1 0 0,1 19,7M13,9V15H15V9H13M19,11A1,1 0 0,1 20,12A1,1 0 0,1 19,13A1,1 0 0,1 18,12A1,1 0 0,1 19,11Z",
   "induction": "M23 2C20.75 2 18.75 2.61 17.19 3.33C15.79 2.61 14 2 12 2S8.21 2.61 6.81 3.33C5.25 2.61 3.25 2 1 2V4C2.36 4 3.61 4.27 4.71 4.64C4.03 5.15 3.63 5.54 3.59 5.59C3.21 5.96 3 6.47 3 7V18C3 20.21 4.79 22 7 22S11 20.21 11 18V7C11 6.42 10.75 5.88 10.32 5.5C10.26 5.45 9.8 5.05 9 4.54C9.92 4.22 10.92 4 12 4S14.08 4.22 15 4.54C14.2 5.05 13.74 5.45 13.68 5.5C13.25 5.88 13 6.42 13 7V18C13 20.21 14.79 22 17 22S21 20.21 21 18V7C21 6.47 20.79 5.96 20.41 5.59C20.37 5.54 19.97 5.15 19.29 4.64C20.39 4.27 21.64 4 23 4V2M9 7V18C9 19.11 8.11 20 7 20S5 19.11 5 18V7C5 7 5.7 6.31 6.87 5.58C8.2 6.31 9 7 9 7M19 7V18C19 19.11 18.11 20 17 20S15 19.11 15 18V7C15 7 15.8 6.31 17.13 5.58C18.3 6.31 19 7 19 7Z",
+  "chart-bar": "M22,21H2V3H4V19H6V10H10V19H12V6H16V19H18V14H22V21Z",
+  "water-sync": "M12 3.2C12 3.2 6 10 6 14C6 17.3 8.7 20 12 20S18 17.3 18 14C18 10 12 3.2 12 3.2M12 8.5V10C14.2 10 16 11.8 16 14C16 14.8 15.8 15.6 15.3 16.2L14.2 15.1C14.4 14.8 14.5 14.4 14.5 14C14.5 12.6 13.4 11.5 12 11.5V13L9.8 10.8L12 8.5M8.7 11.8L9.8 12.9C9.6 13.2 9.5 13.6 9.5 14C9.5 15.4 10.6 16.5 12 16.5V15L14.2 17.2L12 19.5V18C9.8 18 8 16.2 8 14C8 13.2 8.2 12.4 8.7 11.8Z",
+  "delete-outline": "M6,19A2,2 0 0,0 8,21H16A2,2 0 0,0 18,19V7H6V19M8,9H16V19H8V9M15.5,4L14.5,3H9.5L8.5,4H5V6H19V4H15.5Z",
   "coffee-maker": "M18 6V4H20V2H6C4.9 2 4 2.9 4 4V20C4 21.1 4.9 22 6 22H20V20H15.97C17.2 19.09 18 17.64 18 16V11H8V16C8 17.64 8.81 19.09 10.03 20H6V4H8V6C8 6.55 8.45 7 9 7H17C17.55 7 18 6.55 18 6M13 8C13.55 8 14 8.45 14 9S13.55 10 13 10 12 9.55 12 9 12.45 8 13 8Z",
   "fan-chevron-up": "M13 19C13 17.59 13.5 16.3 14.3 15.28C14.17 14.97 14.03 14.65 13.86 14.34C14.26 14 14.57 13.59 14.77 13.11C15.26 13.21 15.78 13.39 16.25 13.67C17.07 13.25 18 13 19 13C20.05 13 21.03 13.27 21.89 13.74C21.95 13.37 22 12.96 22 12.5C22 8.92 18.03 8.13 14.33 10.13C14 9.73 13.59 9.42 13.11 9.22C13.3 8.29 13.74 7.24 14.73 6.75C17.09 5.57 17 2 12.5 2C8.93 2 8.14 5.96 10.13 9.65C9.72 9.97 9.4 10.39 9.21 10.87C8.28 10.68 7.23 10.25 6.73 9.26C5.56 6.89 2 7 2 11.5C2 15.07 5.95 15.85 9.64 13.87C9.96 14.27 10.39 14.59 10.88 14.79C10.68 15.71 10.24 16.75 9.26 17.24C6.9 18.42 7 22 11.5 22C12.31 22 13 21.78 13.5 21.41C13.19 20.67 13 19.86 13 19M12 13C11.43 13 11 12.55 11 12S11.43 11 12 11C12.54 11 13 11.45 13 12S12.54 13 12 13M19 17.83L15.83 21L14.41 19.59L19 15L23.59 19.59L22.17 21L19 17.83",
   "fridge": "M7,2H17A2,2 0 0,1 19,4V9H5V4A2,2 0 0,1 7,2M19,19A2,2 0 0,1 17,21V22H15V21H9V22H7V21A2,2 0 0,1 5,19V10H19V19M8,5V7H10V5H8M8,12V15H10V12H8Z",
@@ -318,6 +321,24 @@ add("hob", "binary_sensor.hob_remote_start", "remote_control_enabled", "on");
     add("hob", `sensor.hob_${slug}_remaining_time`, "remain_for_location", timer ? inMinutes(timer) : "unknown",
       { friendly_name: `Hob ${label} remaining time`, device_class: "timestamp" });
   });
+// Coffee machine with its consumption (Home Connect counter, container levels, descaling countdown): ready, 3 cups today.
+add("cmc", "sensor.espresso_operation_state", "operation_state", "ready", { options: ["inactive", "ready", "run", "finished"] });
+add("cmc", "select.espresso_selected_program", "selected_program", "consumer_products_coffee_maker_program_beverage_espresso",
+  { options: ["consumer_products_coffee_maker_program_beverage_espresso", "consumer_products_coffee_maker_program_beverage_cappuccino"] });
+add("cmc", "sensor.espresso_coffee_counter", "coffee_counter", "2417", { state_class: "total_increasing" });
+add("cmc", "sensor.espresso_beans_used", "beans_used", "31421", { unit_of_measurement: "g", state_class: "total_increasing" });
+add("cmc", "sensor.espresso_coffee_water_used", "coffee_water_used", "543.825", { unit_of_measurement: "L", state_class: "total_increasing" });
+add("cmc", "sensor.espresso_ristretto_espresso_counter", "ristretto_espresso_counter", "519", { state_class: "total_increasing" });
+add("cmc", "sensor.espresso_lungo_counter", "lungo_counter", "318", { state_class: "total_increasing" });
+add("cmc", "sensor.espresso_bean_container_level", "bean_container_level", "35", { unit_of_measurement: "%" });
+add("cmc", "sensor.espresso_water_tank_level", "water_tank_level", "60", { unit_of_measurement: "%" });
+add("cmc", "sensor.espresso_grounds_container_level", "grounds_container_level", "80", { unit_of_measurement: "%" });
+add("cmc", "sensor.espresso_cups_until_descaling", "cups_until_descaling", "38");
+add("cmc", "sensor.espresso_last_descaling", "last_descaling", "2026-09-26T07:30:00+00:00", { device_class: "timestamp" });
+add("cmc", "button.espresso_start_descaling", "start_descaling", "unknown");
+add("cmc", "button.espresso_grounds_emptied", "grounds_emptied", "unknown");
+add("cmc", "switch.espresso_power", "power", "on");
+add("cmc", "binary_sensor.espresso_connectivity", "connectivity", "on", { device_class: "connectivity" });
 // Coffee machine (Siemens, Home Connect): a cappuccino on its way.
 add("cm", "sensor.coffee_machine_operation_state", "operation_state", "run", hot);
 add("cm", "sensor.coffee_machine_program_progress", "program_progress", "60", { unit_of_measurement: "%" });
@@ -438,6 +459,7 @@ const devices = {
   mw: { id: "mw", name: "Microwave", manufacturer: "LGE", model: "MW-1 (DEVICE_MICROWAVE_OVEN)" },
   hob: { id: "hob", name: "Hob", manufacturer: "LGE", model: "CT-1 (DEVICE_COOKTOP)" },
   cm: { id: "cm", name: "Coffee machine", manufacturer: "SIEMENS" },
+  cmc: { id: "cmc", name: "Espresso machine", manufacturer: "SIEMENS" },
   hood: { id: "hood", name: "Cooker hood", manufacturer: "GAGGENAU" },
   fr: { id: "fr", name: "Fridge", manufacturer: "BOSCH" },
   fz: { id: "fz", name: "Freezer", manufacturer: "Miele", model: "Freezer" },
@@ -464,6 +486,26 @@ const hass = { states, entities, devices };
 // 112.40 kWh before. The card adds the meter's rise since then (now 112.98: "This cycle: 0.58 kWh").
 const ws = `window.__ws = async (msg) => {
   if (msg.type !== "history/history_during_period") return {};
+  // The coffee machine's counters: one reading each evening of the last week (cups, 13 g of beans and 0.225 L of water
+  // a cup), then this morning's 4 cups.
+  if (msg.entity_ids[0] === "sensor.espresso_coffee_counter") {
+    const day = (k) => { const d = new Date(); d.setHours(20, 0, 0, 0); d.setDate(d.getDate() - k); return d.getTime() / 1000; };
+    const cups = [5, 6, 3, 7, 4, 8];
+    const per = {
+      "sensor.espresso_coffee_counter": [2380, cups, 0],
+      "sensor.espresso_beans_used": [30940, cups.map((n) => n * 13), 0],
+      "sensor.espresso_coffee_water_used": [535.5, cups.map((n) => n * 0.225), 3],
+      "sensor.espresso_ristretto_espresso_counter": [500, [3, 3, 1, 4, 2, 4], 0],
+      "sensor.espresso_lungo_counter": [300, [2, 3, 2, 3, 2, 4], 0],
+    };
+    return Object.fromEntries(msg.entity_ids.map((id) => {
+      const [start, days, digits] = per[id];
+      let v = start;
+      const rows = [{ s: v.toFixed(digits), lu: day(7) }];
+      days.forEach((n, i) => { v += n; rows.push({ s: v.toFixed(digits), lu: day(6 - i) }); });
+      return [id, rows];
+    }));
+  }
   const now = Date.now() / 1000, [op, meter] = msg.entity_ids;
   return {
     [op]: [{ s: "ready", lu: now - 3 * 3600 }, { s: "run", lu: now - 50 * 60 }],
@@ -595,6 +637,11 @@ await render(
     ...NEW.flatMap(([file, device, config = {}]) => ["light", "dark"].map((theme) => ({
       file: theme === "light" ? file : `${file}-dark`, type: "smart-appliance-card", device, theme, width: 460, config,
     }))),
+    // The coffee machine's consumption: the day's cups, beans and water, its containers, descaling and the week.
+    ...["light", "dark"].map((theme) => ({
+      file: theme === "light" ? "coffee-machine-consumption" : "coffee-machine-consumption-dark", type: "smart-appliance-card", device: "cmc", theme, width: 460,
+      config: {},
+    })),
     // LocalThings washer (#137): program options, the Settings button, then the Settings window open.
     ...["light", "dark"].flatMap((theme) => [
       { file: theme === "light" ? "samsung-washer-options" : "samsung-washer-options-dark", type: "smart-appliance-card", device: "ltwm", theme, width: 460, config: {} },

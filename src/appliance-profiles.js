@@ -95,6 +95,24 @@ export var HC_COMMON_ROLES = {
   // What the appliance draws now (W / kW), and its child lock (a setting: it stays among the option switches too).
   watts: { domain: 'sensor', keys: ['power', 'power_consumption', 'current_power'], test: (s) => s.attributes.device_class === 'power' },
   child_lock: { domain: 'switch', keys: ['child_lock', 'switch_child_lock'] },
+  // Coffee machines: the cup counter (its rise per day gives the cups of the day and the week), the beans and water
+  // used (counters too, when the machine reports them), the fill level of the bean hopper, the water tank and the
+  // grounds container (%), the cups left before descaling and the last descaling, and the buttons that start a
+  // descaling and reset the grounds container. Shown only on a coffee machine.
+  cups: { domain: 'sensor', keys: ['coffee_counter', 'total_coffee', 'coffee_count', 'total_cups', 'cups_counter', 'beverage_counter', 'drinks_counter'],
+    id: /(coffee|cup|beverage|drink)s?_(count|counter|total)$|total_(coffees?|cups|drinks|beverages)$/ },
+  beans_used: { domain: 'sensor', keys: ['beans_consumption', 'coffee_beans_used', 'beans_used'], id: /beans?_(used|consumption|consumed)$/ },
+  water_used: { domain: 'sensor', keys: ['coffee_water_used', 'water_used_for_coffee'], id: /(coffee|beverage)_water_(used|consumption)$/ },
+  beans_level: { domain: 'sensor', keys: ['bean_container_level', 'bean_level', 'beans_level', 'coffee_bean_level'], id: /beans?_(container_|hopper_)?(level|fill_level)$/ },
+  water_level: { domain: 'sensor', keys: ['water_tank_level', 'water_tank_fill_level', 'water_level'], id: /water_tank_(fill_)?level$/ },
+  grounds_level: { domain: 'sensor', keys: ['grounds_container_level', 'coffee_grounds_level', 'grounds_level', 'waste_container_level'],
+    id: /(grounds|trester|marc|waste_container|residue)_?(container_)?(level|fill_level)$/ },
+  descale_left: { domain: 'sensor', keys: ['cups_until_descaling', 'descaling_countdown', 'descale_countdown', 'until_descaling'],
+    id: /(descal\w*|decalc\w*|entkalk\w*)_(left|remaining|countdown|in)$|until_(descal|decalc)\w*$/ },
+  descale_last: { domain: 'sensor', keys: ['last_descaling', 'descaling_last', 'last_descale'], id: /last_(descal|decalc|entkalk)\w*$/ },
+  descale_button: { domain: 'button', keys: ['descale', 'start_descaling', 'descaling'], id: /(descal|decalc|entkalk)\w*$/ },
+  grounds_button: { domain: 'button', keys: ['grounds_emptied', 'reset_grounds', 'empty_grounds', 'grounds_container_emptied'],
+    id: /(grounds|trester|marc)\w*_(emptied|reset|empty)$|(reset|empty)_(grounds|trester|marc)\w*$/ },
 };
 
 // Miele's roles, shared by the built-in integration and Miele@LAN (key lists hold both namings).
@@ -824,6 +842,9 @@ export var HC_PX = {
   toggleRow: 28,
   zoneRow: 62, // a row of hob zone tiles
   stepRow: 38, // a setpoint's − / + row
+  coffeeTiles: 70, // a row of the coffee machine's tiles (the day's figures or its containers)
+  coffeeBox: 64, // the descaling countdown
+  coffeeWeek: 64, // the cups of the last seven days
   reload: 30,
   error: 26,
   controls: 44,
@@ -843,6 +864,28 @@ export function hcChip(cls, icon, text, entity, title) {
   var more = entity ? ` role="button" tabindex="0" data-entity="${hcEsc(entity)}"` : '';
   return `<span class="${cls}${entity ? ' clickable' : ''}"${more}${title ? ` title="${hcEsc(title)}"` : ''}><ha-icon icon="${icon}"></ha-icon>${text}</span>`;
 }
+
+// The coffee machine's week (days of cups shown), how often its history is read again, and the doses used to
+// estimate the day's beans (g) and water (L) from its cups when the machine doesn't count them.
+export var HC_COFFEE_DAYS = 7;
+export var HC_COFFEE_REFRESH = 30 * 60000;
+export var HC_BEAN_DOSE = 7;
+export var HC_WATER_DOSE = 0.15;
+// What the mock-up machine holds, used when the YAML doesn't say: a 250 g bean hopper, a 1.8 L water tank, descaling
+// every 200 cups.
+export var HC_HOPPER_CAPACITY = 250;
+export var HC_TANK_CAPACITY = 1.8;
+export var HC_DESCALE_EVERY = 200;
+// The beverage counters some machines keep besides the total (Home Connect, Jura, Melitta…), by what they count; the
+// first match wins, so milk drinks come before milk.
+export var HC_BEVERAGES = [
+  ['espresso', /ristretto|espresso/],
+  ['cappuccino', /cappuccino|flat_white/],
+  ['latte', /latte|macchiato|coffee_and_milk|cafe_au_lait|milk_coffee|cortado/],
+  ['long', /lungo|long_coffee|long|americano|caffe_crema|cafe_crema|black_coffee/],
+  ['water', /hot_water/],
+  ['milk', /milk/],
+];
 
 export function hcRows(px) { return Math.max(1, Math.round(px / 50)); }
 

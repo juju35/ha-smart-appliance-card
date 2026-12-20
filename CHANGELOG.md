@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.22.0 - 2026-12-20
+
+### Features
+- **Coffee machine consumption**: the header shows the state and the day's cups under the title (*Ready · 4 cups today*), and the pill turns into an amber *Descale soon* as descaling nears (a red *Descale now* when due), on the mini card too. Under the header, the full card shows the **cups of the day** (with the day's drinks, *2 espresso · 2 long*, when the machine counts each beverage), **beans and water of the day** (the machine's counters; without bean or water counter, the cups times `bean_dose` / `water_dose`, 7 g and 0.15 L by default, marked *estimated*), the **bean hopper, water tank and grounds container** as gauges (amber when low, the grounds red when nearly full; the cups and water left from `hopper_capacity` / `tank_capacity`, 250 g and 1.8 L by default), the **descaling countdown** in cups and in days at your own pace with the date of the last descaling (and a bar from `descale_every`, 200 cups by default), the **cups of the last seven days** from the recorder with the week's beans, and **Start descaling** / **Grounds emptied** buttons. Each part shows only when its entity exists: found by their names (Home Connect's coffee counter, the De'Longhi, Melitta or Jura integrations…), or set under `entities` (`cups`, `beans_used`, `water_used`, `beans_level`, `water_level`, `grounds_level`, `descale_left`, `descale_last`, `descale_button`, `grounds_button`). Days are counted in Home Assistant's time zone.
+
 ## 2.21.0 - 2026-12-14
 
 ### Features
