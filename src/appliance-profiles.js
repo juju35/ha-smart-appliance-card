@@ -869,8 +869,23 @@ export function hcChip(cls, icon, text, entity, title) {
 // estimate the day's beans (g) and water (L) from its cups when the machine doesn't count them.
 export var HC_COFFEE_DAYS = 7;
 export var HC_COFFEE_REFRESH = 30 * 60000;
-export var HC_BEAN_DOSE = 8;
+export var HC_BEAN_DOSE = 7;
 export var HC_WATER_DOSE = 0.15;
+// What the mock-up machine holds, used when the YAML doesn't say: a 250 g bean hopper, a 1.8 L water tank, descaling
+// every 200 cups.
+export var HC_HOPPER_CAPACITY = 250;
+export var HC_TANK_CAPACITY = 1.8;
+export var HC_DESCALE_EVERY = 200;
+// The beverage counters some machines keep besides the total (Home Connect, Jura, Melitta…), by what they count; the
+// first match wins, so milk drinks come before milk.
+export var HC_BEVERAGES = [
+  ['espresso', /ristretto|espresso/],
+  ['cappuccino', /cappuccino|flat_white/],
+  ['latte', /latte|macchiato|coffee_and_milk|cafe_au_lait|milk_coffee|cortado/],
+  ['long', /lungo|long_coffee|long|americano|caffe_crema|cafe_crema|black_coffee/],
+  ['water', /hot_water/],
+  ['milk', /milk/],
+];
 
 export function hcRows(px) { return Math.max(1, Math.round(px / 50)); }
 

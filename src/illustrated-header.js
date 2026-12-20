@@ -76,6 +76,9 @@ export var HC_BANNER_STYLE = '<style>' +
     ' background: color-mix(in srgb, var(--c) 18%, rgba(255,255,255,.78)); color: color-mix(in srgb, var(--c) 45%, #0d2a45); }' +
   '.banner.night .st { background: color-mix(in srgb, var(--c) 30%, rgba(8,18,38,.55)); color: color-mix(in srgb, var(--c) 35%, #ffffff); }' +
   '.banner .st .dot { width: 7px; height: 7px; background: var(--c); }' +
+  // A coffee machine's descaling, soon (amber) or due (red), in place of its state.
+  '.banner .st.warn { --c: #c27400; color: #c27400; } .banner.night .st.warn { color: #f0a640; }' +
+  '.banner .st.alert { --c: var(--error-color, #db4437); }' +
   '.banner .titles.pill-dot .st { padding: 4px; }' +
   '@container hc-card (max-width: 200px) { .banner .st { padding: 4px; } }' +
   '.banner .htext .name { color: var(--sky-text); }' +

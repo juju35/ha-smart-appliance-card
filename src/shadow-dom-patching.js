@@ -6,7 +6,7 @@
 // A custom element (ha-icon, ha-card…) may set attributes on itself (a style, a state): it only loses those the
 // previous render gave it (hcTplAttrs) and are no longer in this one.
 import { HC_CYCLE_ACTIVE, HC_CYCLE_HISTORY, HC_CYCLE_REFRESH, HC_DOOR_GRACE, HC_DOOR_HISTORY, HC_ERROR_TIMEOUT, HC_NO_POWER_OFF, HC_RETRYABLE, HC_RETRY_DELAY, hcCycleEnergy, hcDelay, hcErrText, hcEsc, hcLang, hcLocale, hcNoPowerOff, hcSince, hcT } from "./i18n-helpers.js";
-import { HC_BEAN_DOSE, HC_COFFEE_DAYS, HC_COFFEE_REFRESH, HC_WATER_DOSE, HC_ALERT_ON, hcAlarmText, HC_WASHDATA_OWN_LABEL, HC_ALL_ROLES, HC_ART, HC_ART_OPEN, HC_BRAND_LOGOS, HC_CMD_PRESS, HC_CMD_SELECTS, HC_CMD_TOGGLES, HC_COLD, HC_CUSTOM_ALERT_ON, HC_FREEZER_WORDS, HC_HOT, HC_OPERATION_OPTIONS, HC_PROFILES, HC_PX, HC_STATE_COLORS, HC_TOO_WARM, hcBrand, hcChip, hcCustomAlerts, hcDeviceRoles, hcFindDevice, hcFocusKey, hcHumanize, hcKindOf, hcMinutes, hcNormState, hcOwnEntities, hcPicture, hcRows, hcTempPairs } from "./appliance-profiles.js";
+import { HC_BEAN_DOSE, HC_BEVERAGES, HC_COFFEE_DAYS, HC_COFFEE_REFRESH, HC_DESCALE_EVERY, HC_HOPPER_CAPACITY, HC_TANK_CAPACITY, HC_WATER_DOSE, HC_ALERT_ON, hcAlarmText, HC_WASHDATA_OWN_LABEL, HC_ALL_ROLES, HC_ART, HC_ART_OPEN, HC_BRAND_LOGOS, HC_CMD_PRESS, HC_CMD_SELECTS, HC_CMD_TOGGLES, HC_COLD, HC_CUSTOM_ALERT_ON, HC_FREEZER_WORDS, HC_HOT, HC_OPERATION_OPTIONS, HC_PROFILES, HC_PX, HC_STATE_COLORS, HC_TOO_WARM, hcBrand, hcChip, hcCustomAlerts, hcDeviceRoles, hcFindDevice, hcFocusKey, hcHumanize, hcKindOf, hcMinutes, hcNormState, hcOwnEntities, hcPicture, hcRows, hcTempPairs } from "./appliance-profiles.js";
 import { hcCoffeeDays, hcCoffeePace, hcDayStart, hcGrams, hcZone } from "./coffee.js";
 import { HC_BANNER_DROP, HC_BANNER_STYLE, HC_ICON_COLORS, HC_LAUNDRY, HC_SCENES, PILL_GAP_PX, PILL_GROUND_PX, hcIsNight } from "./illustrated-header.js";
 
@@ -920,10 +920,17 @@ export class HomeConnectBaseCard extends HTMLElement {
 
     var logo = `<div class="logo" aria-hidden="true"><ha-icon icon="${hcEsc(profile.icon)}"></ha-icon>${this._badge()}</div>`;
     var sub = progLabel || this._t(kind);
+    // A coffee machine: the state and the day's cups under the title, and the pill turned amber when descaling nears.
+    var pill = statusText, pillTone = '';
+    if (kind === 'coffee_maker' && online) {
+      var cf = this._coffeeState(ent);
+      if (cf.today != null) sub = `${statusText} · ${this._t('cf_cups_today_n').replace('{n}', this._num(cf.today))}`;
+      if (cf.tone !== 'ok' && cf.tone) { pill = this._t(cf.tone === 'alert' ? 'cf_descale_now' : 'cf_descale_soon'); pillTone = cf.tone; }
+    }
     // The banner always shows the appliance (a custom `icon` only replaces the classic layout's illustration).
     var illus = (door === 'open' && HC_ART_OPEN[kind]) || HC_ART[kind] || HC_ART.dishwasher;
     // The state is in the pill next to the title: the subtitle names the program (else the appliance).
-    var banner = () => this._banner({ name, sub, status: statusText, icon: profile.icon, art: illus, state, kind });
+    var banner = () => this._banner({ name, sub, status: pill, tone: pillTone, icon: profile.icon, art: illus, state, kind });
 
     if (this._compact()) {
       this._rows = hcRows(HC_PX.miniBase + (this._error ? HC_PX.error : 0));
@@ -941,7 +948,7 @@ export class HomeConnectBaseCard extends HTMLElement {
       (controls ? HC_PX.controls : 0) + (controls.indexOf('class="hint"') >= 0 ? HC_PX.hint : 0) + (controls.indexOf('data-tick="delay"') >= 0 ? HC_PX.stepRow : 0));
     hcMorph(this.shadowRoot, this._styles(color) + '<ha-card>' +
       (this._illustrated ? banner() : '<div class="header">' + logo +
-        '<div class="titles"><div class="trow"><div class="name">' + hcEsc(name) + '</div>' + this._pill(statusText) + '</div>' +
+        '<div class="titles"><div class="trow"><div class="name">' + hcEsc(name) + '</div>' + this._pill(pill, pillTone) + '</div>' +
           '<div class="sub" title="' + hcEsc(sub) + '">' + this._brandLogo() + hcEsc(sub) + '</div></div>' +
         powerBtn + this._zoomButton() +
       '</div>') +
@@ -1133,20 +1140,60 @@ export class HomeConnectBaseCard extends HTMLElement {
   // The coffee machine's section: the day's cups, beans and water (the machine's counters, else the cups times
   // `bean_dose` and `water_dose`, marked as estimated), its containers, the descaling countdown at the user's pace and
   // the cups of the last seven days, with the buttons the machine offers. Each part only with its entity.
-  _coffeeHtml(ent) {
+  // The device's beverage counters besides the total, each with what it counts (HC_BEVERAGES).
+  _coffeeBeverages(ent) {
+    var dev = this._deviceId(), out = [];
+    var d = this._hass.devices?.[dev];
+    var slug = new RegExp(`^${String(d?.name_by_user || d?.name || '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '')}_`);
+    Object.values(this._hass.entities || {}).forEach((e) => {
+      var id = e.entity_id;
+      if (e.device_id !== dev || id.indexOf('sensor.') !== 0 || id === ent.cups || id === ent.beans_used || id === ent.water_used) return;
+      // The translation key, else the entity id without the device's name (a machine named "Espresso" counts lungos too).
+      var name = (e.translation_key || id.slice(7).replace(slug, '')).toLowerCase();
+      var st = this._st(id);
+      if (!/(count|counter|total|cups)s?\b/.test(name.replace(/_/g, ' ')) && st?.attributes.state_class !== 'total_increasing') return;
+      if (/descal|clean|filter|until|left|remaining/.test(name)) return;
+      var hit = HC_BEVERAGES.find(([, re]) => re.test(name));
+      if (hit) out.push({ id: id, kind: hit[0] });
+    });
+    return out;
+  }
+
+  // What the header and the section share: the counters' week, the day's cups, the pace, the descaling countdown and
+  // how near it is (ok, warn: within two weeks or the last fifth of `descale_every`, alert: due).
+  _coffeeState(ent) {
     var c = this._config, tz = hcZone(this._hass), now = Date.now();
     var num = (id) => (this._avail(id) && Number.isFinite(Number(this._val(id))) ? Number(this._val(id)) : null);
-    var ids = [ent.cups, ent.beans_used, ent.water_used].filter((id) => num(id) != null);
+    var bev = this._coffeeBeverages(ent).filter((b) => num(b.id) != null);
+    var ids = [ent.cups, ent.beans_used, ent.water_used].filter((id) => num(id) != null).concat(bev.map((b) => b.id));
     var rows = this._coffeeHistory(ids);
     var week = (id) => (rows && num(id) != null ? hcCoffeeDays(rows[id], num(id), now, tz, HC_COFFEE_DAYS) : null);
-    var cups = week(ent.cups);
+    var cups = num(ent.cups) != null ? week(ent.cups) : null;
     var today = cups ? cups[cups.length - 1] : null;
     var pace = cups ? hcCoffeePace(cups) : null;
+    var left = num(ent.descale_left);
+    var every = Number(c.descale_every ?? HC_DESCALE_EVERY);
+    var days = left != null && pace ? Math.max(0, Math.round(left / pace)) : null;
+    var tone = left == null ? '' : left <= 0 ? 'alert' : (days != null && days <= 14) || (every > 0 && left / every <= 0.2) ? 'warn' : 'ok';
+    // Today's drinks by kind, the most first: "2 espresso · 2 long".
+    var drinks = {};
+    bev.forEach((b) => {
+      var w = week(b.id), n = w ? w[w.length - 1] : null;
+      if (n) drinks[b.kind] = (drinks[b.kind] || 0) + n;
+    });
+    var mix = Object.keys(drinks).sort((a, b) => drinks[b] - drinks[a]).slice(0, 3)
+      .map((k) => `${this._num(drinks[k])} ${this._t(`cf_bev_${k}`)}`).join(' · ');
+    return { num, week, cups, today, pace, left, every, days, tone, mix, tz, now };
+  }
+
+  _coffeeHtml(ent) {
+    var c = this._config;
+    var { num, week, cups, today, left, every, days, tone: tone2, mix, tz, now } = this._coffeeState(ent);
     var tile = (label, value, sub, id) => `<div class="cf-tile"${id ? ` role="button" tabindex="0" data-entity="${hcEsc(id)}"` : ''}>` +
       `<span class="cf-l">${hcEsc(label)}</span><span class="cf-v">${hcEsc(value)}</span>${sub ? `<span class="cf-s">${hcEsc(sub)}</span>` : ''}</div>`;
     var tiles = [], beansWeek = null;
     if (ent.cups && num(ent.cups) != null) {
-      tiles.push(tile(this._t('cf_cups'), today == null ? '—' : this._num(today), '', ent.cups));
+      tiles.push(tile(this._t('cf_cups'), today == null ? '—' : this._num(today), mix, ent.cups));
       var dose = (id, per, unit, digits) => {
         var w = week(id);
         if (w && w[w.length - 1] != null) {
@@ -1166,7 +1213,7 @@ export class HomeConnectBaseCard extends HTMLElement {
     }
     // The containers, by fill level (%): the hopper in the coffee colour, the tank in blue, both amber when low; the
     // grounds container red when nearly full. Under each, what is left when its capacity is known.
-    var dosePer = Number(c.bean_dose ?? HC_BEAN_DOSE);
+    var dosePer = Number(c.bean_dose ?? HC_BEAN_DOSE), hopper = Number(c.hopper_capacity ?? HC_HOPPER_CAPACITY), tank = Number(c.tank_capacity ?? HC_TANK_CAPACITY);
     var gauges = [['beans_level', 'cf_hopper', 'beans'], ['water_level', 'cf_tank', 'water'], ['grounds_level', 'cf_grounds', 'grounds']].map(([role, label, kind]) => {
       var v = num(ent[role]);
       if (v == null) return '';
@@ -1176,22 +1223,18 @@ export class HomeConnectBaseCard extends HTMLElement {
       var sub = '';
       if (fills) sub = v >= 80 ? this._t('cf_empty_soon') : '';
       else if (v <= 20) sub = this._t('cf_refill');
-      else if (kind === 'beans' && Number(c.hopper_capacity) > 0 && dosePer > 0) sub = `≈ ${this._t('cf_week_total').replace('{n}', this._num(Math.floor((v / 100) * Number(c.hopper_capacity) / dosePer)))}`;
-      else if (kind === 'water' && Number(c.tank_capacity) > 0) sub = `${this._num((v / 100) * Number(c.tank_capacity), 1)} L`;
+      else if (kind === 'beans' && hopper > 0 && dosePer > 0) sub = `≈ ${this._t('cf_week_total').replace('{n}', this._num(Math.floor((v / 100) * hopper / dosePer)))}`;
+      else if (kind === 'water' && tank > 0) sub = `${this._num((v / 100) * tank, 1)} L`;
       return `<div class="cf-tile cf-g ${tone}" role="button" tabindex="0" data-entity="${hcEsc(ent[role])}"><span class="cf-l">${hcEsc(this._t(label))}</span>` +
         `<span class="cf-v">${this._num(v)} %</span><span class="cf-track"><span style="width:${v}%"></span></span>${sub ? `<span class="cf-s">${hcEsc(sub)}</span>` : ''}</div>`;
     }).filter(Boolean);
     // The descaling countdown: the cups left, and the days they make at the user's pace.
     var descale = '';
-    var left = num(ent.descale_left);
     if (left != null) {
-      var every = Number(c.descale_every);
-      var days = pace ? Math.max(0, Math.round(left / pace)) : null;
       var lastSt = this._st(ent.descale_last), last = lastSt && this._avail(ent.descale_last) ? Date.parse(lastSt.state) : Number.NaN;
       var lastTxt = [Number.isFinite(last) ? this._t('cf_last').replace('{d}', new Intl.DateTimeFormat(this._locale(), { day: 'numeric', month: 'short', timeZone: tz }).format(new Date(last))) : '',
         every > 0 ? this._t('cf_every').replace('{n}', this._num(every)) : ''].filter(Boolean).join(' · ');
       var due = left <= 0;
-      var tone2 = due ? 'alert' : (days != null && days <= 14) || (every > 0 && left / every <= 0.2) ? 'warn' : 'ok';
       var frac = every > 0 ? Math.max(0, Math.min(1, 1 - left / every)) : null;
       descale = `<div class="cf-box ${tone2}" role="button" tabindex="0" data-entity="${hcEsc(ent.descale_left)}"><div class="cf-row">` +
         `<b class="cf-left">${hcEsc(due ? this._t('cf_descale_now') : this._t('cf_in_cups').replace('{n}', this._num(left)))}</b>` +
@@ -1534,14 +1577,14 @@ export class HomeConnectBaseCard extends HTMLElement {
       `<svg class="scene" viewBox="0 0 200 80" preserveAspectRatio="xMaxYMax meet" aria-hidden="true">${HC_SCENES[scene](night)}</svg>` +
       '<div class="ground"></div>' +
       `<div class="htext"><div class="logo" aria-hidden="true"><ha-icon icon="${hcEsc(c.icon || o.icon)}"></ha-icon>${this._bannerBadge()}</div>` +
-      `<div class="titles"><div class="trow"><div class="name">${hcEsc(o.name)}</div>${this._pill(o.status)}</div><div class="sub" title="${hcEsc(o.sub)}">${hcEsc(o.sub)}</div></div></div>` +
+      `<div class="titles"><div class="trow"><div class="name">${hcEsc(o.name)}</div>${this._pill(o.status, o.tone)}</div><div class="sub" title="${hcEsc(o.sub)}">${hcEsc(o.sub)}</div></div></div>` +
       `<div class="bart"${drop}>${hcPicture(art, o.state, true, this._lit)}</div>` + zoom +
     '</div>';
   }
 
   // The status pill: a dot and the state, in the header icon's colour; its text stays in its title when only the dot shows.
-  _pill(text) {
-    return `<span class="st" title="${hcEsc(text)}"><span class="dot"></span><span class="stt">${hcEsc(text)}</span></span>`;
+  _pill(text, tone) {
+    return `<span class="st${tone ? ` ${tone}` : ''}" title="${hcEsc(text)}"><span class="dot"></span><span class="stt">${hcEsc(text)}</span></span>`;
   }
 
   // Badge on the banner's icon: the brand's logo on a white tile, else its initial on the brand's colour.
@@ -1860,6 +1903,8 @@ export class HomeConnectBaseCard extends HTMLElement {
       '.st { display: inline-flex; align-items: center; gap: 4px; flex: none; box-sizing: border-box;' +
         ' padding: 1px 8px; border-radius: 12px; font-size: 11px; font-weight: 500;' +
         ' background: color-mix(in srgb, var(--hc-color) 15%, transparent); color: var(--hc-text); }' +
+      '.st.warn { --hc-color: #c27400; --hc-text: color-mix(in srgb, #c27400 80%, var(--primary-text-color)); }' +
+      '.st.alert { --hc-color: var(--error-color, #db4437); --hc-text: var(--hc-error-text); }' +
       '.stt { white-space: nowrap; }' +
       '.dot { width: 6px; height: 6px; flex: none; border-radius: 50%; background: var(--hc-color); }' +
       '.content { display: flex; align-items: center; gap: 12px; }' +
