@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { loadCard } from "./load.mjs";
 
-const { SmartApplianceCard, hcCoffeeDays, hcCoffeePace, hcDayStart } = loadCard("smart-appliance-card.js", [
+const { SmartApplianceCard, SmartApplianceMiniCard, hcCoffeeDays, hcCoffeePace, hcDayStart } = loadCard("smart-appliance-card.js", [
   "SmartApplianceCard",
+  "SmartApplianceMiniCard",
   "hcCoffeeDays",
   "hcCoffeePace",
   "hcDayStart",
@@ -49,8 +50,8 @@ function machine(rows, history = {}) {
   };
 }
 
-async function render(hass, config = {}) {
-  const card = new SmartApplianceCard();
+async function render(hass, config = {}, Card = SmartApplianceCard) {
+  const card = new Card();
   card.setConfig(config);
   card.hass = hass;
   await settle();
@@ -95,9 +96,9 @@ test("coffee machine: cups, beans and water of the day, estimated from the cups 
   assert.equal(hass.ws[0].type, "history/history_during_period");
   assert.deepEqual([...hass.ws[0].entity_ids], ["sensor.coffee_counter"]);
   assert.match(html, /<span class="cf-l">Cups today<\/span><span class="cf-v">3<\/span><\/div>/);
-  assert.match(html, /≈ 24 g<\/span><span class="cf-s">estimated/, "8 g a cup");
+  assert.match(html, /≈ 21 g<\/span><span class="cf-s">estimated/, "7 g a cup");
   assert.match(html, /≈ 0\.[45] L<\/span><span class="cf-s">estimated/, "0.15 L a cup");
-  assert.match(html, /Cups · 7 days.*27 cups · 216 g beans/s, "six days of 4 and today's 3, 8 g a cup");
+  assert.match(html, /Cups · 7 days.*27 cups · 189 g beans/s, "six days of 4 and today's 3, 7 g a cup");
   assert.equal((html.match(/class="cf-day/g) || []).length, 7);
   assert.match(html, /class="cf-day now"/);
   const own = await render(machine([["sensor.coffee_counter", String(now), {}, { translation_key: "coffee_counter" }]],
@@ -197,4 +198,60 @@ test("coffee machine: entities of other integrations found by their names (De'Lo
   assert.match(html, /cf-g idle.*30 %/s);
   assert.match(html, /In 120 cups/);
   assert.match(html, /data-cmd-press="button.primadonna_start_descaling"/);
+});
+
+test("coffee machine header: state and today's cups under the title, the pill amber when descaling nears", async () => {
+  const { rows, now } = counterRows(4, 3);
+  const descale = (left) => machine([
+    ["sensor.coffee_counter", String(now), {}, { translation_key: "coffee_counter" }],
+    ["sensor.coffee_cups_until_descaling", String(left), {}, { translation_key: "cups_until_descaling" }],
+  ], { "sensor.coffee_counter": rows });
+  const soon = (await render(descale(38))).html;
+  assert.match(soon, /<div class="sub" title="Ready · 3 cups today">/);
+  assert.match(soon, /<span class="st warn" title="Descale soon">/);
+  const far = (await render(descale(150))).html;
+  assert.match(far, /<span class="st" title="Ready">/, "150 cups at 4 a day: over a month");
+  assert.match((await render(descale(0))).html, /<span class="st alert" title="Descale now">/);
+  const mini = await render(descale(38), {}, SmartApplianceMiniCard);
+  assert.match(mini.html, /<span class="st warn" title="Descale soon">.*Ready · 3 cups today/s, "the mini card too");
+});
+
+test("coffee machine: hopper, tank and descaling interval have defaults, the YAML wins", async () => {
+  const rows = [
+    ["sensor.coffee_bean_level", "35", {}, { translation_key: "bean_container_level" }],
+    ["sensor.coffee_water_tank_level", "60", {}, { translation_key: "water_tank_level" }],
+    ["sensor.coffee_cups_until_descaling", "38", {}, { translation_key: "cups_until_descaling" }],
+  ];
+  const def = (await render(machine(rows))).html;
+  assert.match(def, /35 %.*≈ 12 cups/s, "35 % of 250 g at 7 g a cup");
+  assert.match(def, /60 %.*1\.1 L/s, "60 % of 1.8 L");
+  assert.match(def, /every 200 cups/);
+  assert.match(def, /cf-track big"><span style="width:81%/);
+  const own = (await render(machine(rows), { hopper_capacity: 500, tank_capacity: 1, descale_every: 100 })).html;
+  assert.match(own, /≈ 25 cups/);
+  assert.match(own, /0\.6 L/);
+  assert.match(own, /every 100 cups/);
+});
+
+test("coffee machine: today's drinks by kind from the beverage counters, nothing without them", async () => {
+  const { rows, now } = counterRows(4, 4);
+  const day = Date.now() - 2 * 3600000;
+  const at = (v) => [{ s: String(v), lu: (day - 86400000) / 1000 }];
+  const hass = machine([
+    ["sensor.coffee_counter", String(now), {}, { translation_key: "coffee_counter" }],
+    ["sensor.coffee_ristretto_espresso_counter", "102", {}, { translation_key: "ristretto_espresso_counter" }],
+    ["sensor.coffee_lungo_counter", "52", { state_class: "total_increasing" }],
+    ["sensor.coffee_hot_milk_counter", "9", {}, { translation_key: "hot_milk_counter" }],
+    ["sensor.coffee_cleaning_counter", "4", {}, { translation_key: "cleaning_counter" }],
+  ], {
+    "sensor.coffee_counter": rows,
+    "sensor.coffee_ristretto_espresso_counter": at(100),
+    "sensor.coffee_lungo_counter": at(50),
+    "sensor.coffee_hot_milk_counter": at(9),
+    "sensor.coffee_cleaning_counter": at(3),
+  });
+  const { html } = await render(hass);
+  assert.match(html, /<span class="cf-v">4<\/span><span class="cf-s">2 espresso · 2 long<\/span>/);
+  assert.doesNotMatch(html, /milk/, "no milk today");
+  assert.ok(!hass.ws.at(-1).entity_ids.includes("sensor.coffee_cleaning_counter"), "a cleaning counter is no drink");
 });
