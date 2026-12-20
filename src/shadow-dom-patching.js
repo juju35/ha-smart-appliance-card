@@ -6,7 +6,8 @@
 // A custom element (ha-icon, ha-card…) may set attributes on itself (a style, a state): it only loses those the
 // previous render gave it (hcTplAttrs) and are no longer in this one.
 import { HC_CYCLE_ACTIVE, HC_CYCLE_HISTORY, HC_CYCLE_REFRESH, HC_DOOR_GRACE, HC_DOOR_HISTORY, HC_ERROR_TIMEOUT, HC_NO_POWER_OFF, HC_RETRYABLE, HC_RETRY_DELAY, hcCycleEnergy, hcDelay, hcErrText, hcEsc, hcLang, hcLocale, hcNoPowerOff, hcSince, hcT } from "./i18n-helpers.js";
-import { HC_ALERT_ON, hcAlarmText, HC_WASHDATA_OWN_LABEL, HC_ALL_ROLES, HC_ART, HC_ART_OPEN, HC_BRAND_LOGOS, HC_CMD_PRESS, HC_CMD_SELECTS, HC_CMD_TOGGLES, HC_COLD, HC_CUSTOM_ALERT_ON, HC_FREEZER_WORDS, HC_HOT, HC_OPERATION_OPTIONS, HC_PROFILES, HC_PX, HC_STATE_COLORS, HC_TOO_WARM, hcBrand, hcChip, hcCustomAlerts, hcDeviceRoles, hcFindDevice, hcFocusKey, hcHumanize, hcKindOf, hcMinutes, hcNormState, hcOwnEntities, hcPicture, hcRows, hcTempPairs } from "./appliance-profiles.js";
+import { HC_BEAN_DOSE, HC_COFFEE_DAYS, HC_COFFEE_REFRESH, HC_WATER_DOSE, HC_ALERT_ON, hcAlarmText, HC_WASHDATA_OWN_LABEL, HC_ALL_ROLES, HC_ART, HC_ART_OPEN, HC_BRAND_LOGOS, HC_CMD_PRESS, HC_CMD_SELECTS, HC_CMD_TOGGLES, HC_COLD, HC_CUSTOM_ALERT_ON, HC_FREEZER_WORDS, HC_HOT, HC_OPERATION_OPTIONS, HC_PROFILES, HC_PX, HC_STATE_COLORS, HC_TOO_WARM, hcBrand, hcChip, hcCustomAlerts, hcDeviceRoles, hcFindDevice, hcFocusKey, hcHumanize, hcKindOf, hcMinutes, hcNormState, hcOwnEntities, hcPicture, hcRows, hcTempPairs } from "./appliance-profiles.js";
+import { hcCoffeeDays, hcCoffeePace, hcDayStart, hcGrams, hcZone } from "./coffee.js";
 import { HC_BANNER_DROP, HC_BANNER_STYLE, HC_ICON_COLORS, HC_LAUNDRY, HC_SCENES, PILL_GAP_PX, PILL_GROUND_PX, hcIsNight } from "./illustrated-header.js";
 
 export var hcUid = 0;
@@ -729,6 +730,8 @@ export class HomeConnectBaseCard extends HTMLElement {
     var zonesHtml = this._compact() ? '' : this._zonesHtml(ent, deviceName, online);
     this._nSetpoints = 0;
     var setpointsHtml = this._compact() ? '' : this._setpointsHtml(ent, kind, deviceName, online);
+    // A coffee machine: the cups of the day and the week, its containers and the descaling countdown.
+    var coffee = this._compact() || kind !== 'coffee_maker' || !online ? { html: '', px: 0 } : this._coffeeHtml(ent);
 
     // While a program runs, integrations that report its step say more than "Running" (spinning, drying…).
     var statusText = this._t(`st_${state}`);
@@ -934,7 +937,7 @@ export class HomeConnectBaseCard extends HTMLElement {
     var base = this._illustrated ? HC_PX.bannerBase + (timeLine ? HC_PX.bannerTime : 0) + (chips.length ? HC_PX.bannerChips : 0) : HC_PX.base;
     var nZones = zonesHtml ? ent.zones.length : 0;
     this._rows = hcRows(base + (nZones ? HC_PX.section + Math.ceil(nZones / 2) * HC_PX.zoneRow : 0) +
-      (this._nSetpoints ? HC_PX.section + this._nSetpoints * HC_PX.stepRow : 0) + (programHtml ? HC_PX.program : 0) + optPx + own.px + (errorHtml ? HC_PX.error : 0) +
+      (this._nSetpoints ? HC_PX.section + this._nSetpoints * HC_PX.stepRow : 0) + coffee.px + (programHtml ? HC_PX.program : 0) + optPx + own.px + (errorHtml ? HC_PX.error : 0) +
       (controls ? HC_PX.controls : 0) + (controls.indexOf('class="hint"') >= 0 ? HC_PX.hint : 0) + (controls.indexOf('data-tick="delay"') >= 0 ? HC_PX.stepRow : 0));
     hcMorph(this.shadowRoot, this._styles(color) + '<ha-card>' +
       (this._illustrated ? banner() : '<div class="header">' + logo +
@@ -942,7 +945,7 @@ export class HomeConnectBaseCard extends HTMLElement {
           '<div class="sub" title="' + hcEsc(sub) + '">' + this._brandLogo() + hcEsc(sub) + '</div></div>' +
         powerBtn + this._zoomButton() +
       '</div>') +
-      heroHtml + zonesHtml + setpointsHtml + programHtml + optionsHtml + own.html + errorHtml + controls +
+      heroHtml + zonesHtml + setpointsHtml + coffee.html + programHtml + optionsHtml + own.html + errorHtml + controls +
       (this._settingsOpen ? this._settingsHtml(settingIds, deviceName) : '') +
     '</ha-card>');
   }
@@ -1096,6 +1099,136 @@ export class HomeConnectBaseCard extends HTMLElement {
     return '<div class="section"><div class="section-title"><ha-icon icon="mdi:grid-large"></ha-icon><span>' + hcEsc(this._t('zones')) + '</span>' +
       `<span class="aside">${hcEsc(this._t('zones_on').replace('{n}', on).replace('{t}', zones.length))}</span></div>` +
       `<div class="zones">${tiles}</div></div>`;
+  }
+
+  // The counters' daily rises over the last week, from the recorder, read again on a new day, when a counter changes
+  // and every half hour. Null until it answers.
+  _coffeeHistory(ids) {
+    if (!ids.length || !this._hass.callWS) return null;
+    var tz = hcZone(this._hass), now = Date.now(), from = hcDayStart(now, tz, -HC_COFFEE_DAYS);
+    var key = JSON.stringify([ids, ids.map((id) => this._val(id)), from]);
+    var h = this._coffeeHist;
+    if (!h || h.key !== key || (h.done && now - h.at > HC_COFFEE_REFRESH)) {
+      var rows = h?.rows || null;
+      h = this._coffeeHist = { key: key, at: now, rows: rows };
+      this._hass.callWS({
+        type: 'history/history_during_period', start_time: new Date(from).toISOString(),
+        entity_ids: ids, minimal_response: true, no_attributes: true, significant_changes_only: false,
+      }).then((res) => res, () => null).then((res) => {
+        if (this._coffeeHist !== h) return;
+        h.done = true;
+        h.rows = res || {};
+        this._sig = null;
+        this._update();
+      });
+    }
+    return h.rows;
+  }
+
+  // A number shown in the card's language.
+  _num(v, digits) {
+    return new Intl.NumberFormat(this._locale(), { maximumFractionDigits: digits || 0 }).format(v);
+  }
+
+  // The coffee machine's section: the day's cups, beans and water (the machine's counters, else the cups times
+  // `bean_dose` and `water_dose`, marked as estimated), its containers, the descaling countdown at the user's pace and
+  // the cups of the last seven days, with the buttons the machine offers. Each part only with its entity.
+  _coffeeHtml(ent) {
+    var c = this._config, tz = hcZone(this._hass), now = Date.now();
+    var num = (id) => (this._avail(id) && Number.isFinite(Number(this._val(id))) ? Number(this._val(id)) : null);
+    var ids = [ent.cups, ent.beans_used, ent.water_used].filter((id) => num(id) != null);
+    var rows = this._coffeeHistory(ids);
+    var week = (id) => (rows && num(id) != null ? hcCoffeeDays(rows[id], num(id), now, tz, HC_COFFEE_DAYS) : null);
+    var cups = week(ent.cups);
+    var today = cups ? cups[cups.length - 1] : null;
+    var pace = cups ? hcCoffeePace(cups) : null;
+    var tile = (label, value, sub, id) => `<div class="cf-tile"${id ? ` role="button" tabindex="0" data-entity="${hcEsc(id)}"` : ''}>` +
+      `<span class="cf-l">${hcEsc(label)}</span><span class="cf-v">${hcEsc(value)}</span>${sub ? `<span class="cf-s">${hcEsc(sub)}</span>` : ''}</div>`;
+    var tiles = [], beansWeek = null;
+    if (ent.cups && num(ent.cups) != null) {
+      tiles.push(tile(this._t('cf_cups'), today == null ? '—' : this._num(today), '', ent.cups));
+      var dose = (id, per, unit, digits) => {
+        var w = week(id);
+        if (w && w[w.length - 1] != null) {
+          var u = this._st(id).attributes.unit_of_measurement || unit;
+          return { v: `${this._num(w[w.length - 1], digits)} ${u}`, sub: this._t('cf_today'), id: id };
+        }
+        var p = Number(per);
+        return today != null && p > 0 ? { v: `≈ ${this._num(today * p, digits)} ${unit}`, sub: this._t('cf_estimated'), id: null } : null;
+      };
+      var beans = dose(ent.beans_used, c.bean_dose ?? HC_BEAN_DOSE, 'g', 0);
+      var bw = week(ent.beans_used);
+      beansWeek = bw && bw.some((v) => v != null) ? bw.reduce((a, v) => a + (v || 0), 0) * hcGrams(this._st(ent.beans_used).attributes.unit_of_measurement)
+        : cups && Number(c.bean_dose ?? HC_BEAN_DOSE) > 0 ? cups.reduce((a, v) => a + (v || 0), 0) * Number(c.bean_dose ?? HC_BEAN_DOSE) : null;
+      if (beans) tiles.push(tile(this._t('cf_beans'), beans.v, beans.sub, beans.id));
+      var water = dose(ent.water_used, c.water_dose ?? HC_WATER_DOSE, 'L', 1);
+      if (water) tiles.push(tile(this._t('cf_water'), water.v, water.sub, water.id));
+    }
+    // The containers, by fill level (%): the hopper in the coffee colour, the tank in blue, both amber when low; the
+    // grounds container red when nearly full. Under each, what is left when its capacity is known.
+    var dosePer = Number(c.bean_dose ?? HC_BEAN_DOSE);
+    var gauges = [['beans_level', 'cf_hopper', 'beans'], ['water_level', 'cf_tank', 'water'], ['grounds_level', 'cf_grounds', 'grounds']].map(([role, label, kind]) => {
+      var v = num(ent[role]);
+      if (v == null) return '';
+      v = Math.max(0, Math.min(100, v));
+      var fills = kind === 'grounds';
+      var tone = fills ? (v >= 80 ? 'alert' : 'idle') : v <= 20 ? 'warn' : kind;
+      var sub = '';
+      if (fills) sub = v >= 80 ? this._t('cf_empty_soon') : '';
+      else if (v <= 20) sub = this._t('cf_refill');
+      else if (kind === 'beans' && Number(c.hopper_capacity) > 0 && dosePer > 0) sub = `≈ ${this._t('cf_week_total').replace('{n}', this._num(Math.floor((v / 100) * Number(c.hopper_capacity) / dosePer)))}`;
+      else if (kind === 'water' && Number(c.tank_capacity) > 0) sub = `${this._num((v / 100) * Number(c.tank_capacity), 1)} L`;
+      return `<div class="cf-tile cf-g ${tone}" role="button" tabindex="0" data-entity="${hcEsc(ent[role])}"><span class="cf-l">${hcEsc(this._t(label))}</span>` +
+        `<span class="cf-v">${this._num(v)} %</span><span class="cf-track"><span style="width:${v}%"></span></span>${sub ? `<span class="cf-s">${hcEsc(sub)}</span>` : ''}</div>`;
+    }).filter(Boolean);
+    // The descaling countdown: the cups left, and the days they make at the user's pace.
+    var descale = '';
+    var left = num(ent.descale_left);
+    if (left != null) {
+      var every = Number(c.descale_every);
+      var days = pace ? Math.max(0, Math.round(left / pace)) : null;
+      var lastSt = this._st(ent.descale_last), last = lastSt && this._avail(ent.descale_last) ? Date.parse(lastSt.state) : Number.NaN;
+      var lastTxt = [Number.isFinite(last) ? this._t('cf_last').replace('{d}', new Intl.DateTimeFormat(this._locale(), { day: 'numeric', month: 'short', timeZone: tz }).format(new Date(last))) : '',
+        every > 0 ? this._t('cf_every').replace('{n}', this._num(every)) : ''].filter(Boolean).join(' · ');
+      var due = left <= 0;
+      var tone2 = due ? 'alert' : (days != null && days <= 14) || (every > 0 && left / every <= 0.2) ? 'warn' : 'ok';
+      var frac = every > 0 ? Math.max(0, Math.min(1, 1 - left / every)) : null;
+      descale = `<div class="cf-box ${tone2}" role="button" tabindex="0" data-entity="${hcEsc(ent.descale_left)}"><div class="cf-row">` +
+        `<b class="cf-left">${hcEsc(due ? this._t('cf_descale_now') : this._t('cf_in_cups').replace('{n}', this._num(left)))}</b>` +
+        (days != null && !due ? `<span class="cf-days">${hcEsc(this._t('cf_days').replace('{n}', this._num(days)))}</span>` : '') + '</div>' +
+        (frac != null ? `<span class="cf-track big"><span style="width:${Math.round(frac * 100)}%"></span></span>` : '') +
+        (lastTxt ? `<span class="cf-s">${hcEsc(lastTxt)}</span>` : '') + '</div>';
+    }
+    // The cups of the last seven days, today highlighted.
+    var bars = '';
+    if (cups && cups.some((v) => v)) {
+      var max = Math.max(...cups.map((v) => v || 0), 1);
+      var wd = new Intl.DateTimeFormat(this._locale(), { weekday: 'short', timeZone: tz });
+      var total = cups.reduce((a, v) => a + (v || 0), 0);
+      bars = '<div class="cf-week">' + cups.map((v, i) => {
+        var day = hcDayStart(now, tz, i - cups.length + 1) + 12 * 3600000;
+        return `<span class="cf-day${i === cups.length - 1 ? ' now' : ''}" title="${hcEsc(`${wd.format(new Date(day))} · ${v == null ? '—' : this._num(v)}`)}">` +
+          `<span class="cf-col"><span style="height:${Math.round(((v || 0) / max) * 100)}%"></span></span><span class="cf-d">${hcEsc(wd.format(new Date(day)))}</span></span>`;
+      }).join('') + '</div>';
+      var aside = this._t('cf_week_total').replace('{n}', this._num(total));
+      if (beansWeek > 0) aside += ` · ${this._t('cf_of_beans').replace('{n}', beansWeek >= 1000 ? `${this._num(beansWeek / 1000, 1)} kg` : `${this._num(beansWeek)} g`)}`;
+      bars = `<div class="section-title"><span>${hcEsc(this._t('cf_week'))}</span><span class="aside">${hcEsc(aside)}</span></div>${bars}`;
+    }
+    var press = (id, icon, label) => {
+      if (!this._st(id)) return '';
+      var off = this._val(id) === 'unavailable' || this._pending.has(id);
+      return `<button class="btn" data-cmd-press="${hcEsc(id)}"${off ? ' disabled' : ''}><ha-icon icon="${icon}"></ha-icon>${hcEsc(this._t(label))}</button>`;
+    };
+    var btns = [press(ent.descale_button, 'mdi:water-sync', 'cf_start_descale'), press(ent.grounds_button, 'mdi:delete-outline', 'cf_grounds_emptied')].filter(Boolean);
+    if (!tiles.length && !gauges.length && !descale && !bars && !btns.length) return { html: '', px: 0 };
+    var html = '<div class="section cf">' +
+      (tiles.length ? `<div class="cf-tiles">${tiles.join('')}</div>` : '') +
+      (gauges.length ? `<div class="cf-tiles">${gauges.join('')}</div>` : '') +
+      (descale ? `<div class="section-title"><span>${hcEsc(this._t('cf_descaling'))}</span></div>${descale}` : '') +
+      bars + (btns.length ? `<div class="cmd-buttons">${btns.join('')}</div>` : '') + '</div>';
+    var px = (tiles.length ? HC_PX.coffeeTiles : 0) + (gauges.length ? HC_PX.coffeeTiles : 0) + (descale ? HC_PX.section + HC_PX.coffeeBox : 0) +
+      (bars ? HC_PX.section + HC_PX.coffeeWeek : 0) + (btns.length ? HC_PX.controls : 0);
+    return { html: html, px: px };
   }
 
   // A temperature as shown on its chip (unit included), or '' when unavailable or not reported (null would read as 0 °):
@@ -1645,6 +1778,35 @@ export class HomeConnectBaseCard extends HTMLElement {
       '.zone { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 8px 10px; border-radius: 10px; cursor: pointer;' +
         ' background: var(--secondary-background-color, rgba(128,128,128,0.1)); }' +
       '.zone:focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 1px; }' +
+      // The coffee machine's section: tiles of the day and of its containers, the descaling box, the week's bars.
+      '.cf { gap: 8px; --cf-a: #c27400; }' +
+      '.cf-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }' +
+      '.cf-tile, .cf-box { display: flex; flex-direction: column; gap: 1px; min-width: 0; padding: 8px 10px; border-radius: 10px; cursor: pointer;' +
+        ' background: var(--secondary-background-color, rgba(128,128,128,0.1)); --cf: var(--cf-a); }' +
+      '.cf-box { padding: 10px; }' +
+      '.cf-tile:focus-visible, .cf-box:focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 1px; }' +
+      '.cf-l { font-size: 11px; color: var(--secondary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }' +
+      '.cf-v { font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }' +
+      '.cf-s { font-size: 11px; color: var(--secondary-text-color); margin-top: 1px; }' +
+      '.cf-g.water { --cf: #2f6fc4; } .cf-g.idle { --cf: var(--secondary-text-color); }' +
+      '.cf-g.warn, .cf-box.warn { --cf: var(--cf-a); } .cf-g.alert, .cf-box.alert { --cf: var(--error-color, #cc3b3b); }' +
+      '.cf-g .cf-v { color: var(--cf); } .cf-g.idle .cf-v { color: var(--primary-text-color); }' +
+      '.cf-box.warn .cf-days, .cf-box.alert .cf-days, .cf-box.alert .cf-left { color: var(--cf); }' +
+      '.cf-track { display: block; height: 6px; border-radius: 4px; overflow: hidden; margin: 6px 0 4px; background: color-mix(in srgb, var(--primary-text-color, #212121) 10%, transparent); }' +
+      '.cf-track.big { height: 8px; margin: 0; }' +
+      '.cf-track > span { display: block; height: 100%; border-radius: 4px; background: var(--cf); }' +
+      '.cf-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 12.5px; margin-bottom: 6px; }' +
+      '.cf-box .cf-s { margin-top: 5px; }' +
+      '.cf-days { font-weight: 700; white-space: nowrap; }' +
+      '.cf-week { display: flex; gap: 4px; }' +
+      '.cf-day { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }' +
+      '.cf-col { height: 44px; width: 100%; display: flex; align-items: flex-end; }' +
+      '.cf-col > span { width: 100%; min-height: 3px; border-radius: 4px 4px 2px 2px; background: color-mix(in srgb, var(--cf-a) 40%, transparent); }' +
+      '.cf-day.now .cf-col > span { background: var(--cf-a); }' +
+      '.cf-d { font-size: 10.5px; color: var(--secondary-text-color); white-space: nowrap; }' +
+      '.cf .cmd-buttons .btn { flex: 0 0 auto; min-height: 34px; padding: 0 12px; border-radius: 999px; font-size: 12px; }' +
+      '.cf .cmd-buttons .btn ha-icon { --mdc-icon-size: 16px; width: 16px; height: 16px; }' +
+      '@container hc-card (max-width: 300px) { .cf-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }' +
       '.zic { width: 40px; height: 40px; border-radius: 50%; flex: none; display: grid; place-items: center;' +
         ' background: color-mix(in srgb, var(--secondary-text-color) 12%, transparent); color: var(--secondary-text-color); }' +
       '.zic ha-icon { --mdc-icon-size: 22px; }' +
