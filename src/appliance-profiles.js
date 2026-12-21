@@ -453,6 +453,16 @@ export var HC_NO_ROLES = { count: 0, platform: 'home_connect', roles: {}, switch
 // LocalThings files a washer's or dryer's program options (temperature, spin, rinses, soil, dry level) as settings
 // (entity_category `config`), like its true settings (dosing, sounds, lights): those are program options all the same (#137).
 export var HC_LT_PROGRAM_OPTIONS = /^(wash_temperature|spin_speed|rinse_cycles|soil_level|(washer_|dryer_)?dry_level|dry_time|combo_dry_temperature|drying_temperature|dryer_temperature)$/;
+// Home Connect counts each drink separately. Hot water is a volume, not a drink count.
+export var HC_DRINK_COUNTERS = {
+  coffee_counter: { kind: 'long', grinds: true },
+  coffee_and_milk_counter: { kind: 'latte', grinds: true },
+  ristretto_espresso_counter: { kind: 'espresso', grinds: true },
+  powder_coffee_counter: { kind: 'long', grinds: false },
+  hot_milk_counter: { kind: 'milk', grinds: false },
+  frothy_milk_counter: { kind: 'milk', grinds: false },
+};
+
 export function hcDeviceRoles(hass, deviceId) {
   if (!hass?.entities || !deviceId) return HC_NO_ROLES;
   var byDevice = hcRoleIndex.get(hass.entities);
@@ -484,6 +494,8 @@ export function hcDeviceRoles(hass, deviceId) {
     count: list.length,
     platform: platform,
     roles: roles,
+    drinks: list.filter((e) => e.platform === 'home_connect' && e.entity_id.startsWith('sensor.') &&
+      Object.hasOwn(HC_DRINK_COUNTERS, e.translation_key)).map((e) => ({ id: e.entity_id, ...HC_DRINK_COUNTERS[e.translation_key] })),
     switches: ids.filter((id) => id.indexOf('switch.') === 0),
     selects: ids.filter((id) => id.indexOf('select.') === 0),
     settings: settings,
@@ -625,7 +637,7 @@ export var HC_KEY_KINDS = [
   ['dishwasher', ['dishwasher_machine_state', 'dishwasher_alarm_inflow', 'salt_nearly_empty', 'rinse_aid_nearly_empty']],
   ['microwave', ['power_level', 'cook_time']],
   ['oven', ['oven_machine_state', 'oven_machine_state_cavity_01', 'oven_state', 'oven_state_upper', 'oven_current_cavity_temperature']],
-  ['coffee_maker', ['bean_container_empty', 'coffee_counter']],
+  ['coffee_maker', ['bean_container_empty', ...Object.keys(HC_DRINK_COUNTERS)]],
   ['hood', ['venting_level', 'hood', 'hood_fan_speed', 'hood_filter_usage']],
   // A Home Connect hob has no program: it is the only appliance with both the favorite keys (also on hoods) and the
   // preheat / alarm clock events (also on ovens), sensors the integration creates from the appliance type.
