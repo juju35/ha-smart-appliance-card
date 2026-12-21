@@ -46,6 +46,7 @@ function machine(rows, history = {}) {
       return Promise.resolve(history);
     },
     calls,
+    history,
     ws,
   };
 }
@@ -95,7 +96,7 @@ test("coffee machine: cups, beans and water of the day, estimated from the cups 
   const { html } = await render(hass);
   assert.equal(hass.ws[0].type, "history/history_during_period");
   assert.deepEqual([...hass.ws[0].entity_ids], ["sensor.coffee_counter"]);
-  assert.match(html, /<span class="cf-l">Cups today<\/span><span class="cf-v">3<\/span><\/div>/);
+  assert.match(html, /<span class="cf-l">Cups today<\/span><span class="cf-v">3<\/span><span class="cf-s">3 long<\/span><\/div>/);
   assert.match(html, /≈ 21 g<\/span><span class="cf-s">estimated/, "7 g a cup");
   assert.match(html, /≈ 0\.[45] L<\/span><span class="cf-s">estimated/, "0.15 L a cup");
   assert.match(html, /Cups · 7 days.*27 cups · 189 g beans/s, "six days of 4 and today's 3, 7 g a cup");
@@ -238,7 +239,7 @@ test("coffee machine: today's drinks by kind from the beverage counters, nothing
   const day = Date.now() - 2 * 3600000;
   const at = (v) => [{ s: String(v), lu: (day - 86400000) / 1000 }];
   const hass = machine([
-    ["sensor.coffee_counter", String(now), {}, { translation_key: "coffee_counter" }],
+    ["sensor.coffee_counter", String(now), {}, { translation_key: "total_cups" }],
     ["sensor.coffee_ristretto_espresso_counter", "102", {}, { translation_key: "ristretto_espresso_counter" }],
     ["sensor.coffee_lungo_counter", "52", { state_class: "total_increasing" }],
     ["sensor.coffee_hot_milk_counter", "9", {}, { translation_key: "hot_milk_counter" }],
@@ -254,4 +255,93 @@ test("coffee machine: today's drinks by kind from the beverage counters, nothing
   assert.match(html, /<span class="cf-v">4<\/span><span class="cf-s">2 espresso · 2 long<\/span>/);
   assert.doesNotMatch(html, /milk/, "no milk today");
   assert.ok(!hass.ws.at(-1).entity_ids.includes("sensor.coffee_cleaning_counter"), "a cleaning counter is no drink");
+});
+
+test("Home Connect sums drinks but estimates beans only for freshly ground coffee", async () => {
+  const sensors = [], history = {};
+  function add(key, daily, today) {
+    const id = "sensor.automat_" + sensors.length;
+    const { rows, now } = counterRows(daily, today);
+    sensors.push([id, String(now), {}, { translation_key: key + "_counter" }]);
+    history[id] = rows;
+  }
+  add("coffee", 1, 0);
+  add("coffee_and_milk", 2, 3);
+  add("ristretto_espresso", 1, 1);
+  add("hot_water", 500, 300);
+  const first = await render(machine(sensors, history));
+  assert.match(first.html, /4 cups today/i);
+  assert.match(first.html, /3 latte · 1 espresso/);
+  assert.match(first.html, /28 cups · 196 g beans/);
+
+  add("powder_coffee", 1, 1);
+  add("hot_milk", 0, 1);
+  add("frothy_milk", 0, 1);
+  const second = await render(machine(sensors, history));
+  assert.match(second.html, /7 cups today/i);
+  assert.match(second.html, /≈ 28 g/);
+  assert.match(second.html, /37 cups · 196 g beans/);
+});
+
+function homeConnectDrinks({ plain = true, offline = false } = {}) {
+  const sensors = [], history = {};
+  function drink(id, translation_key, daily, today, unavailable = false) {
+    const { rows, now } = counterRows(daily, today);
+    sensors.push([id, unavailable ? "unavailable" : String(now), {}, { translation_key }]);
+    if (unavailable) rows.push({ s: String(now), lu: Date.now() / 1000 });
+    history[id] = rows;
+  }
+  if (plain) drink("sensor.kaffees", "coffee_counter", 0, 0);
+  drink("sensor.milch", "coffee_and_milk_counter", 3, 3, offline);
+  drink("sensor.espresso", "ristretto_espresso_counter", 1, 1);
+  drink("sensor.wasser", "hot_water_counter", 500, 300);
+  return machine(sensors, history);
+}
+
+test("a latte alone refreshes the full and mini cards", async () => {
+  for (const Card of [SmartApplianceCard, SmartApplianceMiniCard]) {
+    const hass = homeConnectDrinks();
+    const { card, html } = await render(hass, {}, Card);
+    assert.match(html, /4 cups today/);
+    const latte = st(String(Number(hass.states["sensor.milch"].state) + 1));
+    card.hass = { ...hass, states: { ...hass.states, "sensor.milch": latte } };
+    await settle();
+    assert.match(card.shadowRoot.innerHTML, /5 cups today/);
+    assert.equal(hass.ws.length, 2);
+    if (Card === SmartApplianceCard) {
+      assert.match(card.shadowRoot.innerHTML, /29 cups · 203 g beans/);
+      assert.match(card.shadowRoot.innerHTML, /4 latte · 1 espresso/);
+    }
+  }
+});
+
+test("Home Connect totals work without plain coffee and never link to just one drink", async () => {
+  for (const plain of [false, true]) {
+    const hass = homeConnectDrinks({ plain });
+    const { html } = await render(hass);
+    assert.match(html, /4 cups today/);
+    assert.match(html, /28 cups · 196 g beans/);
+    assert.match(html, /<div class="cf-tile"><span class="cf-l">Cups today/);
+    assert.ok(!hass.ws[0].entity_ids.includes("sensor.wasser"));
+  }
+});
+
+test("unavailable drinks still contribute recorded readings and mark totals as partial", async () => {
+  const hass = homeConnectDrinks({ offline: true });
+  const { html } = await render(hass);
+  assert.ok(hass.ws[0].entity_ids.includes("sensor.milch"));
+  assert.match(html, /≥ 4 cups today/);
+  assert.match(html, /≥ 28 cups · 196 g beans/);
+  assert.match(html, /3 latte · 1 espresso/);
+});
+
+test("a separate YAML total remains clickable and is not added to Home Connect drinks", async () => {
+  const hass = homeConnectDrinks();
+  const total = counterRows(6, 8);
+  hass.states["sensor.total"] = st(String(total.now));
+  hass.history["sensor.total"] = total.rows;
+  const { html } = await render(hass, { entities: { cups: "sensor.total" } });
+  assert.match(html, /8 cups today/);
+  assert.ok(!hass.ws[0].entity_ids.includes("sensor.wasser"));
+  assert.match(html, /data-entity="sensor.total"><span class="cf-l">Cups today/);
 });

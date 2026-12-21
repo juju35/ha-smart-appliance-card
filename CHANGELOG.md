@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.22.1 - 2026-12-21
+
+### Fixes
+- Home Connect coffee machines now count all six drink types in daily and weekly totals. Hot water is excluded, and only drinks made from beans contribute to estimated bean use (#154).
+
 ## 2.22.0 - 2026-12-20
 
 ### Features

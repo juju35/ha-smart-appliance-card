@@ -259,6 +259,9 @@ export class HomeConnectBaseCard extends HTMLElement {
     ent.temps = found.temps || [];
     ent.doors = found.doors || [];
     ent.zones = found.zones || [];
+    // Respect a separate total supplied by the user or the integration.
+    var drinks = found.drinks || [];
+    ent.drinks = !ent.cups || drinks.some((b) => b.id === ent.cups) ? drinks : [];
     return { deviceId: deviceId, ent: ent, platform: found.platform };
   }
 
@@ -291,7 +294,7 @@ export class HomeConnectBaseCard extends HTMLElement {
     if (!this._config || !this._hass || !this.shadowRoot) return;
     var r = this._resolve();
     var ids = HC_ALL_ROLES.map((role) => r.ent[role]).concat(r.ent.option_switches, r.ent.option_selects, r.ent.settings, r.ent.temps,
-      ...r.ent.zones.map((z) => z.ids), hcCustomAlerts(this._config).map((a) => a.entity));
+      ...r.ent.zones.map((z) => z.ids), r.ent.drinks.map((b) => b.id), hcCustomAlerts(this._config).map((a) => a.entity));
     var hass = this._hass;
     // Home Assistant replaces a state object when it changes: the same objects as last time give the same text, so
     // an update of another entity costs a comparison instead of a serialisation.
@@ -924,7 +927,7 @@ export class HomeConnectBaseCard extends HTMLElement {
     var pill = statusText, pillTone = '';
     if (kind === 'coffee_maker' && online) {
       var cf = this._coffeeState(ent);
-      if (cf.today != null) sub = `${statusText} · ${this._t('cf_cups_today_n').replace('{n}', this._num(cf.today))}`;
+      if (cf.today != null) sub = `${statusText} · ${this._t('cf_cups_today_n').replace('{n}', cf.countText(cf.today))}`;
       if (cf.tone !== 'ok' && cf.tone) { pill = this._t(cf.tone === 'alert' ? 'cf_descale_now' : 'cf_descale_soon'); pillTone = cf.tone; }
     }
     // The banner always shows the appliance (a custom `icon` only replaces the classic layout's illustration).
@@ -1148,6 +1151,7 @@ export class HomeConnectBaseCard extends HTMLElement {
     Object.values(this._hass.entities || {}).forEach((e) => {
       var id = e.entity_id;
       if (e.device_id !== dev || id.indexOf('sensor.') !== 0 || id === ent.cups || id === ent.beans_used || id === ent.water_used) return;
+      if (e.platform === 'home_connect' && e.translation_key === 'hot_water_counter') return;
       // The translation key, else the entity id without the device's name (a machine named "Espresso" counts lungos too).
       var name = (e.translation_key || id.slice(7).replace(slug, '')).toLowerCase();
       var st = this._st(id);
@@ -1164,11 +1168,35 @@ export class HomeConnectBaseCard extends HTMLElement {
   _coffeeState(ent) {
     var c = this._config, tz = hcZone(this._hass), now = Date.now();
     var num = (id) => (this._avail(id) && Number.isFinite(Number(this._val(id))) ? Number(this._val(id)) : null);
-    var bev = this._coffeeBeverages(ent).filter((b) => num(b.id) != null);
-    var ids = [ent.cups, ent.beans_used, ent.water_used].filter((id) => num(id) != null).concat(bev.map((b) => b.id));
-    var rows = this._coffeeHistory(ids);
-    var week = (id) => (rows && num(id) != null ? hcCoffeeDays(rows[id], num(id), now, tz, HC_COFFEE_DAYS) : null);
-    var cups = num(ent.cups) != null ? week(ent.cups) : null;
+    var split = ent.drinks.length > 0;
+    var bev = split ? ent.drinks : this._coffeeBeverages(ent).filter((b) => num(b.id) != null);
+    // Keep unavailable drink counters in the recorder request for their earlier readings.
+    var ids = [ent.beans_used, ent.water_used].filter((id) => num(id) != null);
+    if (!split && num(ent.cups) != null) ids.push(ent.cups);
+    var rows = this._coffeeHistory(ids.concat(bev.map((b) => b.id)));
+    var week = (id, useHistory = false) => {
+      if (!rows || !id) return null;
+      var current = num(id);
+      if (current == null && !(useHistory && rows[id]?.length)) return null;
+      return hcCoffeeDays(rows[id], current, now, tz, HC_COFFEE_DAYS);
+    };
+    var partial = split && bev.some((b) => num(b.id) == null);
+    var countText = (n, includeToday = true) => n == null ? '—' : (includeToday && partial ? '≥ ' : '') + this._num(n);
+    // Compute rises before adding them so a reset affects only its own counter.
+    var cups = split ? null : week(ent.cups);
+    var beanCups = cups;
+    var drinks = {};
+    var add = (days, w) => days ? days.map((v, i) => v == null ? w[i] : v + (w[i] ?? 0)) : w;
+    bev.forEach((b) => {
+      var w = week(b.id, split);
+      if (!w) return;
+      if (split) {
+        cups = add(cups, w);
+        if (b.grinds) beanCups = add(beanCups, w);
+      }
+      var n = w[w.length - 1];
+      if (n) drinks[b.kind] = (drinks[b.kind] || 0) + n;
+    });
     var today = cups ? cups[cups.length - 1] : null;
     var pace = cups ? hcCoffeePace(cups) : null;
     var left = num(ent.descale_left);
@@ -1176,37 +1204,32 @@ export class HomeConnectBaseCard extends HTMLElement {
     var days = left != null && pace ? Math.max(0, Math.round(left / pace)) : null;
     var tone = left == null ? '' : left <= 0 ? 'alert' : (days != null && days <= 14) || (every > 0 && left / every <= 0.2) ? 'warn' : 'ok';
     // Today's drinks by kind, the most first: "2 espresso · 2 long".
-    var drinks = {};
-    bev.forEach((b) => {
-      var w = week(b.id), n = w ? w[w.length - 1] : null;
-      if (n) drinks[b.kind] = (drinks[b.kind] || 0) + n;
-    });
     var mix = Object.keys(drinks).sort((a, b) => drinks[b] - drinks[a]).slice(0, 3)
       .map((k) => `${this._num(drinks[k])} ${this._t(`cf_bev_${k}`)}`).join(' · ');
-    return { num, week, cups, today, pace, left, every, days, tone, mix, tz, now };
+    return { num, week, cups, beanCups, countText, today, pace, left, every, days, tone, mix, tz, now };
   }
 
   _coffeeHtml(ent) {
     var c = this._config;
-    var { num, week, cups, today, left, every, days, tone: tone2, mix, tz, now } = this._coffeeState(ent);
+    var { num, week, cups, beanCups, countText, today, left, every, days, tone: tone2, mix, tz, now } = this._coffeeState(ent);
     var tile = (label, value, sub, id) => `<div class="cf-tile"${id ? ` role="button" tabindex="0" data-entity="${hcEsc(id)}"` : ''}>` +
       `<span class="cf-l">${hcEsc(label)}</span><span class="cf-v">${hcEsc(value)}</span>${sub ? `<span class="cf-s">${hcEsc(sub)}</span>` : ''}</div>`;
     var tiles = [], beansWeek = null;
-    if (ent.cups && num(ent.cups) != null) {
-      tiles.push(tile(this._t('cf_cups'), today == null ? '—' : this._num(today), mix, ent.cups));
-      var dose = (id, per, unit, digits) => {
+    if (cups || ent.drinks.length || num(ent.cups) != null) {
+      tiles.push(tile(this._t('cf_cups'), countText(today), mix, ent.drinks.length > 1 ? null : ent.drinks[0]?.id || ent.cups));
+      var dose = (id, per, unit, digits, count = today) => {
         var w = week(id);
         if (w && w[w.length - 1] != null) {
           var u = this._st(id).attributes.unit_of_measurement || unit;
           return { v: `${this._num(w[w.length - 1], digits)} ${u}`, sub: this._t('cf_today'), id: id };
         }
         var p = Number(per);
-        return today != null && p > 0 ? { v: `≈ ${this._num(today * p, digits)} ${unit}`, sub: this._t('cf_estimated'), id: null } : null;
+        return count != null && p > 0 ? { v: `≈ ${this._num(count * p, digits)} ${unit}`, sub: this._t('cf_estimated'), id: null } : null;
       };
-      var beans = dose(ent.beans_used, c.bean_dose ?? HC_BEAN_DOSE, 'g', 0);
+      var beans = dose(ent.beans_used, c.bean_dose ?? HC_BEAN_DOSE, 'g', 0, beanCups ? beanCups[beanCups.length - 1] : null);
       var bw = week(ent.beans_used);
       beansWeek = bw && bw.some((v) => v != null) ? bw.reduce((a, v) => a + (v || 0), 0) * hcGrams(this._st(ent.beans_used).attributes.unit_of_measurement)
-        : cups && Number(c.bean_dose ?? HC_BEAN_DOSE) > 0 ? cups.reduce((a, v) => a + (v || 0), 0) * Number(c.bean_dose ?? HC_BEAN_DOSE) : null;
+        : beanCups && Number(c.bean_dose ?? HC_BEAN_DOSE) > 0 ? beanCups.reduce((a, v) => a + (v || 0), 0) * Number(c.bean_dose ?? HC_BEAN_DOSE) : null;
       if (beans) tiles.push(tile(this._t('cf_beans'), beans.v, beans.sub, beans.id));
       var water = dose(ent.water_used, c.water_dose ?? HC_WATER_DOSE, 'L', 1);
       if (water) tiles.push(tile(this._t('cf_water'), water.v, water.sub, water.id));
@@ -1250,10 +1273,10 @@ export class HomeConnectBaseCard extends HTMLElement {
       var total = cups.reduce((a, v) => a + (v || 0), 0);
       bars = '<div class="cf-week">' + cups.map((v, i) => {
         var day = hcDayStart(now, tz, i - cups.length + 1) + 12 * 3600000;
-        return `<span class="cf-day${i === cups.length - 1 ? ' now' : ''}" title="${hcEsc(`${wd.format(new Date(day))} · ${v == null ? '—' : this._num(v)}`)}">` +
+        return `<span class="cf-day${i === cups.length - 1 ? ' now' : ''}" title="${hcEsc(`${wd.format(new Date(day))} · ${countText(v, i === cups.length - 1)}`)}">` +
           `<span class="cf-col"><span style="height:${Math.round(((v || 0) / max) * 100)}%"></span></span><span class="cf-d">${hcEsc(wd.format(new Date(day)))}</span></span>`;
       }).join('') + '</div>';
-      var aside = this._t('cf_week_total').replace('{n}', this._num(total));
+      var aside = this._t('cf_week_total').replace('{n}', countText(total));
       if (beansWeek > 0) aside += ` · ${this._t('cf_of_beans').replace('{n}', beansWeek >= 1000 ? `${this._num(beansWeek / 1000, 1)} kg` : `${this._num(beansWeek)} g`)}`;
       bars = `<div class="section-title"><span>${hcEsc(this._t('cf_week'))}</span><span class="aside">${hcEsc(aside)}</span></div>${bars}`;
     }
