@@ -340,6 +340,8 @@ On a coffee machine, the header shows the state and the day's cups under the tit
 - **Cups · 7 days**: one bar a day from the recorder (today highlighted), with the week's cups and beans
 - **Start descaling** and **Grounds emptied**, when the machine has these buttons
 
+On Home Connect, the card adds the daily increases for plain coffee, coffee with milk, espresso or ristretto, ground coffee, hot milk and milk foam. Hot water is measured by volume and does not count as a cup. Only plain coffee, coffee with milk and espresso or ristretto contribute to estimated bean use.
+
 Each part shows only when its entity exists. Days are counted in Home Assistant's time zone.
 
 No option is needed; the defaults (7 g a cup, a 250 g hopper, a 1.8 L tank, descaling every 200 cups) can be set to your machine's:

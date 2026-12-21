@@ -95,7 +95,7 @@ test("coffee machine: cups, beans and water of the day, estimated from the cups 
   const { html } = await render(hass);
   assert.equal(hass.ws[0].type, "history/history_during_period");
   assert.deepEqual([...hass.ws[0].entity_ids], ["sensor.coffee_counter"]);
-  assert.match(html, /<span class="cf-l">Cups today<\/span><span class="cf-v">3<\/span><\/div>/);
+  assert.match(html, /<span class="cf-l">Cups today<\/span><span class="cf-v">3<\/span><span class="cf-s">3 long<\/span><\/div>/);
   assert.match(html, /≈ 21 g<\/span><span class="cf-s">estimated/, "7 g a cup");
   assert.match(html, /≈ 0\.[45] L<\/span><span class="cf-s">estimated/, "0.15 L a cup");
   assert.match(html, /Cups · 7 days.*27 cups · 189 g beans/s, "six days of 4 and today's 3, 7 g a cup");
@@ -238,7 +238,7 @@ test("coffee machine: today's drinks by kind from the beverage counters, nothing
   const day = Date.now() - 2 * 3600000;
   const at = (v) => [{ s: String(v), lu: (day - 86400000) / 1000 }];
   const hass = machine([
-    ["sensor.coffee_counter", String(now), {}, { translation_key: "coffee_counter" }],
+    ["sensor.coffee_counter", String(now), {}, { translation_key: "total_cups" }],
     ["sensor.coffee_ristretto_espresso_counter", "102", {}, { translation_key: "ristretto_espresso_counter" }],
     ["sensor.coffee_lungo_counter", "52", { state_class: "total_increasing" }],
     ["sensor.coffee_hot_milk_counter", "9", {}, { translation_key: "hot_milk_counter" }],
@@ -254,4 +254,30 @@ test("coffee machine: today's drinks by kind from the beverage counters, nothing
   assert.match(html, /<span class="cf-v">4<\/span><span class="cf-s">2 espresso · 2 long<\/span>/);
   assert.doesNotMatch(html, /milk/, "no milk today");
   assert.ok(!hass.ws.at(-1).entity_ids.includes("sensor.coffee_cleaning_counter"), "a cleaning counter is no drink");
+});
+
+test("Home Connect sums drinks but estimates beans only for freshly ground coffee", async () => {
+  const sensors = [], history = {};
+  function add(key, daily, today) {
+    const id = "sensor.automat_" + sensors.length;
+    const { rows, now } = counterRows(daily, today);
+    sensors.push([id, String(now), {}, { translation_key: key + "_counter" }]);
+    history[id] = rows;
+  }
+  add("coffee", 1, 0);
+  add("coffee_and_milk", 2, 3);
+  add("ristretto_espresso", 1, 1);
+  add("hot_water", 500, 300);
+  const first = await render(machine(sensors, history));
+  assert.match(first.html, /4 cups today/i);
+  assert.match(first.html, /3 latte · 1 espresso/);
+  assert.match(first.html, /28 cups · 196 g beans/);
+
+  add("powder_coffee", 1, 1);
+  add("hot_milk", 0, 1);
+  add("frothy_milk", 0, 1);
+  const second = await render(machine(sensors, history));
+  assert.match(second.html, /7 cups today/i);
+  assert.match(second.html, /≈ 28 g/);
+  assert.match(second.html, /37 cups · 196 g beans/);
 });
