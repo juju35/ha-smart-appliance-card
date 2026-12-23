@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.24.0 - 2026-12-23
+
+### Features
+- **The illustration follows the program with every integration**: washing, rinsing, drying and spinning now play with LG ThinQ and Whirlpool (from their state), and hOn (from its numbered phases) too.
+- **Home Connect** reports no phase: the illustration of a dishwasher or a washing machine follows the program's progress instead (an estimate, so the status stays *Running*). Same for any appliance with a progress and no phase sensor.
+- SmartThings' *Air wash* plays the warm air, LG's *Softener* the rinse.
+
 ## 2.23.0 - 2026-12-23
 
 ### Features

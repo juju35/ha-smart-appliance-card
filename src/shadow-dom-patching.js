@@ -6,7 +6,7 @@
 // A custom element (ha-icon, ha-card…) may set attributes on itself (a style, a state): it only loses those the
 // previous render gave it (hcTplAttrs) and are no longer in this one.
 import { HC_CYCLE_ACTIVE, HC_CYCLE_HISTORY, HC_CYCLE_REFRESH, HC_DOOR_GRACE, HC_DOOR_HISTORY, HC_ERROR_TIMEOUT, HC_NO_POWER_OFF, HC_RETRYABLE, HC_RETRY_DELAY, hcCycleEnergy, hcDelay, hcErrText, hcEsc, hcLang, hcLocale, hcNoPowerOff, hcSince, hcT } from "./i18n-helpers.js";
-import { HC_BEAN_DOSE, HC_BEVERAGES, HC_COFFEE_DAYS, HC_COFFEE_REFRESH, HC_DESCALE_EVERY, HC_HOPPER_CAPACITY, HC_TANK_CAPACITY, HC_WATER_DOSE, HC_ALERT_ON, hcAlarmText, HC_WASHDATA_OWN_LABEL, HC_ALL_ROLES, HC_ART, HC_ART_OPEN, HC_BRAND_LOGOS, HC_CMD_PRESS, HC_CMD_SELECTS, HC_CMD_TOGGLES, HC_COLD, HC_CUSTOM_ALERT_ON, HC_FREEZER_WORDS, HC_HOT, HC_NO_PHASE, HC_OPERATION_OPTIONS, HC_PROFILES, HC_PX, HC_STATE_COLORS, HC_TOO_WARM, hcBrand, hcChip, hcCustomAlerts, hcDeviceRoles, hcFindDevice, hcFocusKey, hcHumanize, hcKindOf, hcMinutes, hcNormState, hcOwnEntities, hcPhaseArt, hcPicture, hcRows, hcTempPairs } from "./appliance-profiles.js";
+import { HC_BEAN_DOSE, HC_BEVERAGES, HC_COFFEE_DAYS, HC_COFFEE_REFRESH, HC_DESCALE_EVERY, HC_HOPPER_CAPACITY, HC_TANK_CAPACITY, HC_WATER_DOSE, HC_ALERT_ON, hcAlarmText, HC_WASHDATA_OWN_LABEL, HC_ALL_ROLES, HC_ART, HC_ART_OPEN, HC_BRAND_LOGOS, HC_CMD_PRESS, HC_CMD_SELECTS, HC_CMD_TOGGLES, HC_COLD, HC_CUSTOM_ALERT_ON, HC_FREEZER_WORDS, HC_HOT, HC_NO_PHASE, HC_OPERATION_OPTIONS, HC_PROFILES, HC_PX, HC_STATE_COLORS, HC_TOO_WARM, hcBrand, hcChip, hcCustomAlerts, hcDeviceRoles, hcFindDevice, hcFocusKey, hcHumanize, hcKindOf, hcMinutes, hcNormState, hcOwnEntities, hcPhaseOf, hcPicture, hcRows, hcTempPairs } from "./appliance-profiles.js";
 import { hcCoffeeDays, hcCoffeePace, hcDayStart, hcGrams, hcZone } from "./coffee.js";
 import { HC_BANNER_DROP, HC_BANNER_STYLE, HC_ICON_COLORS, HC_LAUNDRY, HC_SCENES, PILL_GAP_PX, PILL_GROUND_PX, hcIsNight } from "./illustrated-header.js";
 
@@ -748,7 +748,8 @@ export class HomeConnectBaseCard extends HTMLElement {
       var step = this._avail(detail) && detail === ent.phase && ['home_connect', 'homeconnect_ws'].indexOf(r.platform) >= 0;
       if (step || (this._avail(detail) && hcNormState(r.platform, this._val(detail)) !== this._val(detail))) statusText = this._fmt(detail);
     }
-    this._phase = state === 'run' && this._avail(ent.phase) ? hcPhaseArt(kind, this._val(ent.phase)) : '';
+    this._phase = state === 'run' ? hcPhaseOf(r.platform, kind, ent.phase ? String(this._val(ent.phase)) : undefined, raw, progress,
+      [ent.active_program, ent.program, ent.selected_program].filter((id) => this._avail(id)).map((id) => this._val(id))[0]) : '';
     if (statusText === `st_${state}`) statusText = this._fmt(ent.operation_state);
     // WashData's Clean, Anti-wrinkle, Interrupted… say more than the state they are folded into.
     if (r.platform === 'ha_washdata' && HC_WASHDATA_OWN_LABEL.indexOf(raw) >= 0) statusText = this._fmt(ent.operation_state);
