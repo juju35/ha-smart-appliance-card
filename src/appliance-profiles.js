@@ -1211,6 +1211,8 @@ export function hcPhaseArt(kind, phase) {
 export var HC_HON_PHASES = { 1: 'wash', 2: 'wash', 3: 'spin', 4: 'rinse', 5: 'rinse', 6: 'rinse', 7: 'dry', 8: 'dry', 11: 'spin', 14: 'wash', 15: 'wash',
   16: 'wash', 17: 'rinse', 18: 'rinse', 25: 'wash', 27: 'wash' };
 export var HC_HON_DISHWASHER_PHASES = { 1: 'wash', 2: 'wash', 3: 'rinse', 4: 'dry', 6: 'rinse' };
+// Their names (ph_*): hOn has none for a dishwasher, whose sensor shows the bare number.
+export var HC_HON_DISHWASHER_LABELS = { 1: 'prewash', 2: 'wash', 3: 'rinse', 4: 'dry', 6: 'hot_rinse' };
 // Integrations whose state sensor is the step itself (LG "spinning", Whirlpool "cycle_rinsing").
 export var HC_STATE_IS_STEP = ['lg_thinq', 'whirlpool'];
 // The step from the progress of the program, for an appliance that doesn't report it (Home Connect): the usual share of

@@ -7,6 +7,9 @@
 - **Home Connect** reports no phase: the illustration of a dishwasher or a washing machine follows the program's progress instead (an estimate, so the status stays *Running*). Same for any appliance with a progress and no phase sensor.
 - SmartThings' *Air wash* plays the warm air, LG's *Softener* the rinse.
 
+### Fixes
+- **hOn**: a running dishwasher shows the name of its phase (*Prewash*, *Washing*, *Rinsing*, *Hot rinse*, *Drying*) instead of a bare number, and any other number hOn has no name for shows as *Running*.
+
 ## 2.23.0 - 2026-12-23
 
 ### Features

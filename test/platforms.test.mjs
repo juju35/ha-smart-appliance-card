@@ -1413,6 +1413,26 @@ test("hOn: machine modes folded into the card's states, a dishwasher numbering i
   assert.match(render(hon("7", "0")).html, /Finished/);
 });
 
+test("hOn: a phase it has no name for never shows as a bare number", () => {
+  const pill = (html) => html.match(/<span class="stt">([^<]*)</)[1];
+  const dw = (phase) => device("hon", { manufacturer: "candy", name: "Dish Washer" }, [
+    ["sensor.dish_washer_mode", "2", {}, { translation_key: "dishwasher_mode" }],
+    ["sensor.dish_washer_program_phase", phase],
+  ]);
+  for (const [phase, label, cls] of [["1", "Prewash", "ph-wash"], ["2", "Washing", "ph-wash"], ["3", "Rinsing", "ph-rinse"], ["4", "Drying", "ph-dry"], ["6", "Hot rinse", "ph-rinse"]]) {
+    const { html } = render(dw(phase));
+    assert.equal(pill(html), label);
+    assert.match(html, new RegExp(`class="picture st-run running ${cls}"`));
+  }
+  for (const phase of ["0", "5", "9"]) assert.equal(pill(render(dw(phase)).html), "Running", phase);
+  const named = dw("3");
+  named.formatEntityState = (s) => (s.state === "3" ? "Rinse (hOn)" : s.state);
+  assert.equal(pill(render(named).html), "Rinse (hOn)", "hOn's own name first");
+  const washer = hon("2", "22");
+  washer.formatEntityState = (s) => s.state;
+  assert.equal(pill(render(washer).html), "Running", "a washer's unnamed phase");
+});
+
 test("hOn: dishwasher and tumble dryer told apart, salt and rinse aid alerts, ovens and air conditioners left out", () => {
   const dw = device("hon", { manufacturer: "candy", name: "Dish Washer" }, [
     ["sensor.dish_washer_mode", "3", {}, { translation_key: "dishwasher_mode" }],
