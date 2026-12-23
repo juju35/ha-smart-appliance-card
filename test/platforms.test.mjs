@@ -352,6 +352,7 @@ test("the program phases of every integration, as what the illustration plays", 
   const cases = [
     ["dishwasher", "ado_drying", "dry"], ["dishwasher", "main_wash", "wash"], ["dishwasher", "3", ""], ["washer", "spinningfinal", "spin"], ["washer", "rinsingsoftener", "rinse"],
     ["washer", "Rinse", "rinse"], ["washer", "heating", ""], ["washer_dryer", "drying", "dry"], ["dryer", "drying", ""], ["washer", undefined, ""],
+    ["washer", "laundryrefreshing", ""], ["washer_dryer", "laundry_drying", "dry"], ["washer", "nophase", ""],
   ];
   for (const [kind, phase, want] of cases) assert.equal(hcPhaseArt(kind, phase), want, `${kind} ${phase}`);
 });

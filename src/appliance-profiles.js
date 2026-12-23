@@ -1191,8 +1191,6 @@ export var HC_SPARKLES = '<svg class="sparkles" viewBox="0 0 80 94" aria-hidden=
   '<path d="M8 14l1.6 4 4 1.6-4 1.6L8 25.2l-1.6-4-4-1.6 4-1.6Z"/><path d="M72 30l1.2 3 3 1.2-3 1.2L72 38.4l-1.2-3-3-1.2 3-1.2Z"/>' +
   '<path d="M68 2l1 2.4 2.4 1-2.4 1L68 8.8l-1-2.4-2.4-1 2.4-1Z"/></svg>';
 
-// The illustration with its state: animated while running, a badge when paused, delayed or done.
-// `lit`: animated without running (a wine cabinet with its light on).
 // Values of a phase sensor that name no step of the program.
 export var HC_NO_PHASE = ['none', 'not_running', 'nophase', 'anyphase', 'vacant', 'spare'];
 // What the illustration of a dishwasher, a washer or a washer-dryer plays for a step of the program, in the words of any
@@ -1200,12 +1198,15 @@ export var HC_NO_PHASE = ['none', 'not_running', 'nophase', 'anyphase', 'vacant'
 export var HC_PHASED = ['dishwasher', 'washer', 'washer_dryer'];
 export function hcPhaseArt(kind, phase) {
   if (HC_PHASED.indexOf(kind) < 0 || !phase) return '';
-  var p = String(phase).toLowerCase();
+  // « laundry » holds « dry » (Home Connect Local's laundryrefreshing).
+  var p = String(phase).toLowerCase().replace(/laundry/g, '');
   if (/dry/.test(p)) return 'dry';
   if (/spin/.test(p)) return kind === 'dishwasher' ? '' : 'spin';
   if (/rins/.test(p)) return 'rinse';
   return /wash|soak/.test(p) ? 'wash' : '';
 }
+// The illustration with its state: animated while running, a badge when paused, delayed or done.
+// `lit`: animated without running (a wine cabinet with its light on). `phase`: the step it plays (hcPhaseArt).
 export var hcPicture = (art, state, illustrated, lit, phase) => {
   var badge = illustrated && HC_STATE_BADGE[state]
     ? `<span class="pbadge">${HC_STATE_BADGE[state]}</span>${state === 'finished' ? HC_SPARKLES : ''}` : '';
