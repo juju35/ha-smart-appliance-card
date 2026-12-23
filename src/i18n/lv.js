@@ -167,6 +167,7 @@ export default {
   en_selected_program: 'Izvēlētā programma',
   en_active_program: 'Aktīvā programma',
   en_power: 'Barošana',
+  en_phase: 'Programmas fāze',
   en_energy: 'Enerģija',
   en_water: 'Ūdens',
   en_watts: 'Patērētā jauda',

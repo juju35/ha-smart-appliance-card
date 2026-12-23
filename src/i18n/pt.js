@@ -167,6 +167,7 @@ export default {
   en_selected_program: 'Programa selecionado',
   en_active_program: 'Programa ativo',
   en_power: 'Alimentação',
+  en_phase: 'Fase do programa',
   en_energy: 'Energia',
   en_water: 'Água',
   en_watts: 'Potência consumida',

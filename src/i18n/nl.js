@@ -167,6 +167,7 @@ export default {
   en_selected_program: 'Geselecteerd programma',
   en_active_program: 'Actief programma',
   en_power: 'Aan/uit',
+  en_phase: 'Programmafase',
   en_energy: 'Energie',
   en_water: 'Water',
   en_watts: 'Opgenomen vermogen',

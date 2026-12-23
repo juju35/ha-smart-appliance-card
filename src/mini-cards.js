@@ -118,7 +118,7 @@ export var hcMini = (Base) => class extends Base {
           (this._brandLogo() ? `<div class="sub">${this._brandLogo()}</div>` : '') + '</div>' +
         this._zoomButton() +
       '</div>') +
-      '<div class="content">' + (m.banner ? '' : hcPicture(m.art, m.state, !c.icon, this._lit)) +
+      '<div class="content">' + (m.banner ? '' : hcPicture(m.art, m.state, !c.icon, this._lit, this._phase)) +
         '<div class="info">' + mstate + bar + lines.join('') + '</div>' +
         (btns.length ? `<div class="mcontrols">${btns.join('')}</div>` : '') +
       '</div>' + errorHtml +

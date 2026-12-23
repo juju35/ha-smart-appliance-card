@@ -167,6 +167,7 @@ export default {
   en_selected_program: 'Izabrani program',
   en_active_program: 'Aktivni program',
   en_power: 'Napajanje',
+  en_phase: 'Faza programa',
   en_energy: 'Energija',
   en_water: 'Voda',
   en_watts: 'Potrošnja snage',

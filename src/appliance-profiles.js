@@ -223,6 +223,9 @@ export var HC_PLATFORM_ROLES = {
     elapsed: { domain: 'sensor', keys: ['sensor_elapsed_program_time'] },
     selected_program: { domain: 'select', keys: ['select_program'] },
     active_program: { domain: 'sensor', keys: ['sensor_active_program'] },
+    // The step of the program: a dishwasher's program phase, a washer's, a dryer's or a coffee machine's process phase.
+    phase: { domain: 'sensor', keys: ['sensor_program_phase', 'sensor_laundry_process_phase', 'sensor_dryer_process_phase',
+      'sensor_coffeemaker_process_phase'] },
     start: { domain: 'button', keys: ['button_start_program'] },
     stop: { domain: 'button', keys: ['button_abort_program'] },
     pause: { domain: 'button', keys: ['button_pause_program'] },
@@ -419,9 +422,9 @@ export function hcPlatform(list) {
 }
 
 export var HC_OVERRIDABLE = ['operation_state', 'door', 'progress', 'finish_time', 'selected_program',
-  'active_program', 'power', 'stop', 'pause', 'resume', 'remote_start', 'remote_control', 'connectivity', 'salt', 'rinse_aid', 'energy', 'water', 'watts'];
+  'active_program', 'power', 'stop', 'pause', 'resume', 'remote_start', 'remote_control', 'connectivity', 'salt', 'rinse_aid', 'energy', 'water', 'watts', 'phase'];
 // Every role, overridable or not.
-export var HC_ALL_ROLES = HC_OVERRIDABLE.concat(['bean_container', 'water_tank', 'drip_tray', 'descale', 'clean', 'idos_1', 'idos_2', 'detergent_low', 'softener_low', 'alarm_code', 'program', 'phase', 'remaining', 'start_in', 'start_at', 'finish_in', 'delay', 'elapsed',
+export var HC_ALL_ROLES = HC_OVERRIDABLE.concat(['bean_container', 'water_tank', 'drip_tray', 'descale', 'clean', 'idos_1', 'idos_2', 'detergent_low', 'softener_low', 'alarm_code', 'program', 'remaining', 'start_in', 'start_at', 'finish_in', 'delay', 'elapsed',
   'total', 'operation', 'start', 'cycle_start', 'cycle_duration'], Object.keys(HC_COMMON_ROLES).filter((r) => HC_OVERRIDABLE.indexOf(r) < 0));
 
 // Registry entries grouped by device, built once per `hass.entities` object (it only changes with the registry).
@@ -937,6 +940,8 @@ export var HC_ART = {
     '<path d="M18 36l20 38M30 36l20 38" stroke="#fff" stroke-width="5" stroke-opacity=".22" stroke-linecap="round"/>' +
     '<g class="drops" fill="#64b5f6"><circle cx="24" cy="50" r="1.4"/><circle cx="40" cy="44" r="1.4"/><circle cx="56" cy="50" r="1.4"/>' +
       '<circle cx="32" cy="62" r="1.2"/><circle cx="48" cy="62" r="1.2"/></g>' +
+    '<g class="warm" fill="none" stroke="#ff9e40" stroke-width="2" stroke-linecap="round"><path d="M27 70q-3-4.5 0-9t0-9"/>' +
+      '<path d="M40 70q-3-4.5 0-9t0-9"/><path d="M53 70q-3-4.5 0-9t0-9"/></g>' +
     '<rect x="4.6" y="80" width="70.8" height="7.4" rx="0" fill="#c3cad2" opacity=".6"/></svg>',
   // Tumble dryer: the laundry tumbles in the warm drum while heat rises.
   dryer: '<svg viewBox="0 0 80 94" aria-hidden="true"><defs><linearGradient id="hc-yb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/>' +
@@ -1186,10 +1191,24 @@ export var HC_SPARKLES = '<svg class="sparkles" viewBox="0 0 80 94" aria-hidden=
   '<path d="M8 14l1.6 4 4 1.6-4 1.6L8 25.2l-1.6-4-4-1.6 4-1.6Z"/><path d="M72 30l1.2 3 3 1.2-3 1.2L72 38.4l-1.2-3-3-1.2 3-1.2Z"/>' +
   '<path d="M68 2l1 2.4 2.4 1-2.4 1L68 8.8l-1-2.4-2.4-1 2.4-1Z"/></svg>';
 
+// Values of a phase sensor that name no step of the program.
+export var HC_NO_PHASE = ['none', 'not_running', 'nophase', 'anyphase', 'vacant', 'spare'];
+// What the illustration of a dishwasher, a washer or a washer-dryer plays for a step of the program, in the words of any
+// integration (Home Connect Local "finalrinse", Miele "main_wash", SmartThings "spin"…): '' for the usual animation.
+export var HC_PHASED = ['dishwasher', 'washer', 'washer_dryer'];
+export function hcPhaseArt(kind, phase) {
+  if (HC_PHASED.indexOf(kind) < 0 || !phase) return '';
+  // « laundry » holds « dry » (Home Connect Local's laundryrefreshing).
+  var p = String(phase).toLowerCase().replace(/laundry/g, '');
+  if (/dry/.test(p)) return 'dry';
+  if (/spin/.test(p)) return kind === 'dishwasher' ? '' : 'spin';
+  if (/rins/.test(p)) return 'rinse';
+  return /wash|soak/.test(p) ? 'wash' : '';
+}
 // The illustration with its state: animated while running, a badge when paused, delayed or done.
-// `lit`: animated without running (a wine cabinet with its light on).
-export var hcPicture = (art, state, illustrated, lit) => {
+// `lit`: animated without running (a wine cabinet with its light on). `phase`: the step it plays (hcPhaseArt).
+export var hcPicture = (art, state, illustrated, lit, phase) => {
   var badge = illustrated && HC_STATE_BADGE[state]
     ? `<span class="pbadge">${HC_STATE_BADGE[state]}</span>${state === 'finished' ? HC_SPARKLES : ''}` : '';
-  return `<div class="picture st-${hcEsc(state)}${state === 'run' || lit ? ' running' : ''}">${art}${badge}</div>`;
+  return `<div class="picture st-${hcEsc(state)}${state === 'run' || lit ? ' running' : ''}${state === 'run' && phase ? ` ph-${phase}` : ''}">${art}${badge}</div>`;
 };

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.23.0 - 2026-12-23
+
+### Features
+- **Program phase with Home Connect Local** ([#156](https://github.com/juju35/ha-smart-appliance-card/issues/156)): while a program runs, the status is its step (*Pre Rinse*, *Main Wash*, *Final Rinse*, *Drying*…) instead of *Running*, found by itself on dishwashers, washers, dryers and coffee machines. On any integration a sensor can be set under `entities` › `phase`, in the visual editor too.
+- **The illustration follows the phase**, with every integration that reports one: a dishwasher washes in spray and steam, rinses in a quick spray and dries in warm air; a washer rinses in calm water and spins fast; a washer-dryer dries in warm air.
+
 ## 2.22.1 - 2026-12-21
 
 ### Fixes
