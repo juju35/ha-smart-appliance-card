@@ -167,6 +167,7 @@ export default {
   en_selected_program: 'Επιλεγμένο πρόγραμμα',
   en_active_program: 'Ενεργό πρόγραμμα',
   en_power: 'Τροφοδοσία',
+  en_phase: 'Φάση προγράμματος',
   en_energy: 'Ενέργεια',
   en_water: 'Νερό',
   en_watts: 'Κατανάλωση ισχύος',

@@ -167,6 +167,7 @@ export default {
   en_selected_program: 'Избрана програма',
   en_active_program: 'Активна програма',
   en_power: 'Захранване',
+  en_phase: 'Фаза на програмата',
   en_energy: 'Енергия',
   en_water: 'Вода',
   en_watts: 'Консумирана мощност',

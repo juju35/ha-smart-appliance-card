@@ -167,6 +167,7 @@ export default {
   en_selected_program: 'Vybraný program',
   en_active_program: 'Aktivní program',
   en_power: 'Napájení',
+  en_phase: 'Fáze programu',
   en_energy: 'Energie',
   en_water: 'Voda',
   en_watts: 'Příkon',

@@ -167,6 +167,7 @@ export default {
   en_selected_program: 'Kiválasztott program',
   en_active_program: 'Aktív program',
   en_power: 'Tápellátás',
+  en_phase: 'Programfázis',
   en_energy: 'Energia',
   en_water: 'Víz',
   en_watts: 'Teljesítményfelvétel',

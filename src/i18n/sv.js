@@ -167,6 +167,7 @@ export default {
   en_selected_program: 'Valt program',
   en_active_program: 'Aktivt program',
   en_power: 'Ström',
+  en_phase: 'Programfas',
   en_energy: 'Energi',
   en_water: 'Vatten',
   en_watts: 'Effektförbrukning',

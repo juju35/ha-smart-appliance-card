@@ -429,6 +429,7 @@ add("hcl", "switch.bosch_dishwasher_power_state", "switch_power_state", "on");
 add("hcl", "button.bosch_dishwasher_start_program", "button_start_program", "unknown");
 add("hcl", "number.bosch_dishwasher_start_in", "number_start_in", "0",
   { min: 0, max: 86400, step: 60, unit_of_measurement: "s", device_class: "duration" });
+add("hcl", "sensor.bosch_dishwasher_program_phase", "sensor_program_phase", "none");
 const hclReady = structuredClone(states);
 delete states["button.bosch_dishwasher_start_program"];
 delete states["number.bosch_dishwasher_start_in"];
@@ -449,6 +450,7 @@ add("hclwm", "select.siemens_washer_program", "select_program", "laundry_care_wa
 add("hclwm", "sensor.siemens_washer_active_program", "sensor_active_program", "laundry_care_washer_program_cotton");
 add("hclwm", "button.siemens_washer_abort_program", "button_abort_program", "unknown");
 add("hclwm", "switch.siemens_washer_power_state", "switch_power_state", "on");
+add("hclwm", "sensor.siemens_washer_laundry_process_phase", "sensor_laundry_process_phase", "nophase");
 
 const devices = {
   dw: { id: "dw", name: "Dishwasher", manufacturer: "BOSCH" },
@@ -549,6 +551,18 @@ washerRunning["sensor.washer_operation_state"].state = "run";
 washerRunning["sensor.washer_program_progress"].state = "45";
 washerRunning["sensor.washer_program_finish_time"].state = inMinutes(72);
 washerRunning["select.washer_active_program"].state = "laundry_care_washer_program_cotton";
+
+// Home Connect Local appliances at a step of their program: the pill names it and the illustration plays it. Written with
+// an underscore where Home Assistant would show the integration's translation (« Final Rinse » for finalrinse).
+const atPhase = (kind, phase, progress, left) => {
+  const [id, key] = { dishwasher: ["bosch_dishwasher", "program_phase"], washer: ["siemens_washer", "laundry_process_phase"] }[kind];
+  const at = structuredClone(states);
+  at[`sensor.${id}_operation_state`].state = "run";
+  at[`sensor.${id}_program_progress`].state = progress;
+  at[`sensor.${id}_remaining_program_time`].state = left;
+  at[`sensor.${id}_${key}`].state = phase;
+  return at;
+};
 
 // Washer paused mid-cycle: the badge breathes and Resume replaces Pause.
 const washerPaused = structuredClone(washerRunning);
@@ -684,6 +698,11 @@ const gifs = [
   { file: "washer-paused", type: "smart-appliance-card", device: "wm", theme: "light", width: 460, config: {}, hass: { states: washerPaused } },
   { file: "dishwasher-delayed", type: "smart-appliance-card", device: "dw", theme: "light", width: 460, config: {}, hass: { states: dishwasherDelayed } },
   { file: "washer-delayed", type: "smart-appliance-card", device: "wm", theme: "light", width: 460, config: {}, hass: { states: washerDelayed } },
+  // A step of the program: a dishwasher's quick rinse and warm drying, a washer's calm rinse and fast spin.
+  { file: "dishwasher-rinse", type: "smart-appliance-card", device: "hcl", theme: "light", width: 460, config: {}, hass: { states: atPhase("dishwasher", "final_rinse", "72", "0.7") } },
+  { file: "dishwasher-drying", type: "smart-appliance-card", device: "hcl", theme: "light", width: 460, config: {}, hass: { states: atPhase("dishwasher", "drying", "88", "0.35") } },
+  { file: "washer-rinse", type: "smart-appliance-card", device: "hclwm", theme: "light", width: 460, config: {}, hass: { states: atPhase("washer", "rinsing", "70", "0.6") } },
+  { file: "washer-spin", type: "smart-appliance-card", device: "hclwm", theme: "light", width: 460, config: {}, hass: { states: atPhase("washer", "spinning", "92", "0.15") } },
   ...NEW.map(([file, device, config = {}]) => ({ file: `${file}-running`, type: "smart-appliance-card", device, theme: "light", width: 460, config })),
 ];
 // Every animation is also rendered in the other theme, with the exact same setup: X-dark.gif for a light X.gif,

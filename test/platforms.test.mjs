@@ -2,12 +2,13 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { loadCard } from "./load.mjs";
 
-const { SmartApplianceCard, SmartApplianceMiniCard, hcKindOf, hcNormState, hcBrand, customElements } = loadCard("smart-appliance-card.js", [
+const { SmartApplianceCard, SmartApplianceMiniCard, hcKindOf, hcNormState, hcBrand, hcPhaseArt, customElements } = loadCard("smart-appliance-card.js", [
   "SmartApplianceCard",
   "SmartApplianceMiniCard",
   "hcKindOf",
   "hcNormState",
   "hcBrand",
+  "hcPhaseArt",
 ]);
 
 const st = (state, attributes = {}) => ({ state, attributes });
@@ -317,6 +318,42 @@ test("Home Connect Local: type from the model, door binary sensor, time left in 
   card._send("stop");
   await new Promise((r) => setTimeout(r));
   assert.deepEqual(plain(hass.calls[0]), ["button", "press", { entity_id: "button.bosch_dishwasher_abort_program" }]);
+});
+
+test("Home Connect Local: the program phase is the status while it runs, and the illustration follows it (#156)", () => {
+  const at = (phase, op = "run", key = "sensor_program_phase") => {
+    const hass = hcLocal(op);
+    hass.states["sensor.bosch_dishwasher_program_phase"] = st(phase, { options: ["none", "prerinse", "mainwash", "finalrinse", "drying"] });
+    hass.entities["sensor.bosch_dishwasher_program_phase"] = {
+      entity_id: "sensor.bosch_dishwasher_program_phase", device_id: "a1", platform: "homeconnect_ws", translation_key: key,
+    };
+    return hass;
+  };
+  const pill = (html) => html.match(/<span class="stt">([^<]*)</)[1];
+  for (const [phase, label, cls] of [["prerinse", "Prerinse", "ph-rinse"], ["mainwash", "Mainwash", "ph-wash"], ["finalrinse", "Finalrinse", "ph-rinse"], ["drying", "Drying", "ph-dry"]]) {
+    const { html } = render(at(phase));
+    assert.equal(pill(html), label);
+    assert.match(html, new RegExp(`class="picture st-run running ${cls}"`));
+    assert.match(render(at(phase), {}, SmartApplianceMiniCard).html, new RegExp(`class="picture st-run running ${cls}"`), "mini card");
+  }
+  const none = render(at("none")).html;
+  assert.equal(pill(none), "Running");
+  assert.match(none, /class="picture st-run running"/);
+  assert.equal(pill(render(at("unavailable")).html), "Running");
+  assert.equal(pill(render(at("drying", "finished")).html), "Finished", "a phase left over once finished");
+  assert.doesNotMatch(render(at("drying", "finished")).html, /class="picture[^"]*ph-/);
+  assert.equal(pill(render(hcLocal()).html), "Running", "no phase sensor");
+  // Set by hand: a sensor the card doesn't know.
+  const own = render(at("drying", "run", "some_other_key"), { device_id: "a1", entities: { phase: "sensor.bosch_dishwasher_program_phase" } }).html;
+  assert.equal(pill(own), "Drying");
+});
+
+test("the program phases of every integration, as what the illustration plays", () => {
+  const cases = [
+    ["dishwasher", "ado_drying", "dry"], ["dishwasher", "main_wash", "wash"], ["dishwasher", "3", ""], ["washer", "spinningfinal", "spin"], ["washer", "rinsingsoftener", "rinse"],
+    ["washer", "Rinse", "rinse"], ["washer", "heating", ""], ["washer_dryer", "drying", "dry"], ["dryer", "drying", ""], ["washer", undefined, ""],
+  ];
+  for (const [kind, phase, want] of cases) assert.equal(hcPhaseArt(kind, phase), want, `${kind} ${phase}`);
 });
 
 test("Home Connect Local: a delayed start set by its end (finish in) shows when it starts and ends", () => {
@@ -746,7 +783,7 @@ test("Electrolux dishwasher: state, phase, finish time, Start / Pause / Resume, 
   assert.equal(hcBrand(hass.devices.a1).name, "Electrolux");
   const { card, html } = render(hass);
   assert.equal(card._r.platform, "electrolux");
-  assert.match(html, /class="picture st-run running"/);
+  assert.match(html, /class="picture st-run running ph-wash"/);
   assert.match(html, /<span class="state-big">Mainwash<\/span>/, "the cycle phase while it runs");
   assert.match(html, /data-tick="time">Ends at [^<]*1 hr 3[45] min left</, "the finish time");
   assert.doesNotMatch(html, /<small> %/, "no progress without a reliable one");

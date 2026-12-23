@@ -6,7 +6,7 @@
 // A custom element (ha-icon, ha-card…) may set attributes on itself (a style, a state): it only loses those the
 // previous render gave it (hcTplAttrs) and are no longer in this one.
 import { HC_CYCLE_ACTIVE, HC_CYCLE_HISTORY, HC_CYCLE_REFRESH, HC_DOOR_GRACE, HC_DOOR_HISTORY, HC_ERROR_TIMEOUT, HC_NO_POWER_OFF, HC_RETRYABLE, HC_RETRY_DELAY, hcCycleEnergy, hcDelay, hcErrText, hcEsc, hcLang, hcLocale, hcNoPowerOff, hcSince, hcT } from "./i18n-helpers.js";
-import { HC_BEAN_DOSE, HC_BEVERAGES, HC_COFFEE_DAYS, HC_COFFEE_REFRESH, HC_DESCALE_EVERY, HC_HOPPER_CAPACITY, HC_TANK_CAPACITY, HC_WATER_DOSE, HC_ALERT_ON, hcAlarmText, HC_WASHDATA_OWN_LABEL, HC_ALL_ROLES, HC_ART, HC_ART_OPEN, HC_BRAND_LOGOS, HC_CMD_PRESS, HC_CMD_SELECTS, HC_CMD_TOGGLES, HC_COLD, HC_CUSTOM_ALERT_ON, HC_FREEZER_WORDS, HC_HOT, HC_OPERATION_OPTIONS, HC_PROFILES, HC_PX, HC_STATE_COLORS, HC_TOO_WARM, hcBrand, hcChip, hcCustomAlerts, hcDeviceRoles, hcFindDevice, hcFocusKey, hcHumanize, hcKindOf, hcMinutes, hcNormState, hcOwnEntities, hcPicture, hcRows, hcTempPairs } from "./appliance-profiles.js";
+import { HC_BEAN_DOSE, HC_BEVERAGES, HC_COFFEE_DAYS, HC_COFFEE_REFRESH, HC_DESCALE_EVERY, HC_HOPPER_CAPACITY, HC_TANK_CAPACITY, HC_WATER_DOSE, HC_ALERT_ON, hcAlarmText, HC_WASHDATA_OWN_LABEL, HC_ALL_ROLES, HC_ART, HC_ART_OPEN, HC_BRAND_LOGOS, HC_CMD_PRESS, HC_CMD_SELECTS, HC_CMD_TOGGLES, HC_COLD, HC_CUSTOM_ALERT_ON, HC_FREEZER_WORDS, HC_HOT, HC_NO_PHASE, HC_OPERATION_OPTIONS, HC_PROFILES, HC_PX, HC_STATE_COLORS, HC_TOO_WARM, hcBrand, hcChip, hcCustomAlerts, hcDeviceRoles, hcFindDevice, hcFocusKey, hcHumanize, hcKindOf, hcMinutes, hcNormState, hcOwnEntities, hcPhaseArt, hcPicture, hcRows, hcTempPairs } from "./appliance-profiles.js";
 import { hcCoffeeDays, hcCoffeePace, hcDayStart, hcGrams, hcZone } from "./coffee.js";
 import { HC_BANNER_DROP, HC_BANNER_STYLE, HC_ICON_COLORS, HC_LAUNDRY, HC_SCENES, PILL_GAP_PX, PILL_GROUND_PX, hcIsNight } from "./illustrated-header.js";
 
@@ -740,12 +740,15 @@ export class HomeConnectBaseCard extends HTMLElement {
     var statusText = this._t(`st_${state}`);
     var runKey = `st_run_${kind}`;
     if (state === 'run' && profile.simple && this._t(runKey) !== runKey) statusText = this._t(runKey);
-    else if (state === 'run' && r.platform !== 'home_connect') {
+    else if (state === 'run' && (r.platform !== 'home_connect' || ent.phase)) {
       // hOn's phase 0 is "Ready", between two steps.
-      var detail = this._avail(ent.phase) && ['none', 'not_running'].indexOf(this._val(ent.phase)) < 0 && !(r.platform === 'hon' && this._val(ent.phase) === '0')
+      var detail = this._avail(ent.phase) && HC_NO_PHASE.indexOf(this._val(ent.phase)) < 0 && !(r.platform === 'hon' && this._val(ent.phase) === '0')
         ? ent.phase : ent.operation_state;
-      if (this._avail(detail) && hcNormState(r.platform, this._val(detail)) !== this._val(detail)) statusText = this._fmt(detail);
+      // Home Connect's states have no map: its phase (Home Connect Local's, or one set under `entities`) is always a step.
+      var step = this._avail(detail) && detail === ent.phase && ['home_connect', 'homeconnect_ws'].indexOf(r.platform) >= 0;
+      if (step || (this._avail(detail) && hcNormState(r.platform, this._val(detail)) !== this._val(detail))) statusText = this._fmt(detail);
     }
+    this._phase = state === 'run' && this._avail(ent.phase) ? hcPhaseArt(kind, this._val(ent.phase)) : '';
     if (statusText === `st_${state}`) statusText = this._fmt(ent.operation_state);
     // WashData's Clean, Anti-wrinkle, Interrupted… say more than the state they are folded into.
     if (r.platform === 'ha_washdata' && HC_WASHDATA_OWN_LABEL.indexOf(raw) >= 0) statusText = this._fmt(ent.operation_state);
@@ -919,7 +922,7 @@ export class HomeConnectBaseCard extends HTMLElement {
     var infoHtml = `<div class="info">${big}${chips.length ? `<div class="chips">${chips.join('')}</div>` : ''}</div>`;
     // Illustrated header: the appliance stands in the banner, the state and its chips fill the row under it.
     var heroHtml = this._illustrated ? `<div class="hero">${infoHtml}${powerBtn}</div>`
-      : `<div class="hero">${hcPicture(art, state, !c.icon, this._lit)}${infoHtml}</div>`;
+      : `<div class="hero">${hcPicture(art, state, !c.icon, this._lit, this._phase)}${infoHtml}</div>`;
 
     var logo = `<div class="logo" aria-hidden="true"><ha-icon icon="${hcEsc(profile.icon)}"></ha-icon>${this._badge()}</div>`;
     var sub = progLabel || this._t(kind);
@@ -1601,7 +1604,7 @@ export class HomeConnectBaseCard extends HTMLElement {
       '<div class="ground"></div>' +
       `<div class="htext"><div class="logo" aria-hidden="true"><ha-icon icon="${hcEsc(c.icon || o.icon)}"></ha-icon>${this._bannerBadge()}</div>` +
       `<div class="titles"><div class="trow"><div class="name">${hcEsc(o.name)}</div>${this._pill(o.status, o.tone)}</div><div class="sub" title="${hcEsc(o.sub)}">${hcEsc(o.sub)}</div></div></div>` +
-      `<div class="bart"${drop}>${hcPicture(art, o.state, true, this._lit)}</div>` + zoom +
+      `<div class="bart"${drop}>${hcPicture(art, o.state, true, this._lit, this._phase)}</div>` + zoom +
     '</div>';
   }
 
@@ -1724,6 +1727,18 @@ export class HomeConnectBaseCard extends HTMLElement {
       '.picture.running .steam path:nth-child(2) { animation-delay: 0.8s; }' +
       '.picture.running .steam path:nth-child(3) { animation-delay: 1.6s; }' +
       '.picture.running .drops { animation: hc-spray 1.1s ease-in-out infinite; }' +
+      // The step of the program (hcPhaseArt). A dishwasher washes in spray and steam, rinses in a quick cold spray, dries
+      // in warm air; a washer rinses in still water, spins fast and shaking; a washer-dryer dries without its laundry
+      // racing, its warm air only then.
+      '.picture .warm path { opacity: 0; transform-box: view-box; }' +
+      '.picture.running.ph-rinse .steam path, .picture.running.ph-dry .drops { animation: none; }' +
+      '.picture.running.ph-rinse .drops { animation-duration: .55s; }' +
+      '.picture.running.ph-dry .warm path { animation: hc-steam 1.8s ease-out infinite; }' +
+      '.picture.running.ph-dry .warm path:nth-child(2) { animation-delay: .6s; } .picture.running.ph-dry .warm path:nth-child(3) { animation-delay: 1.2s; }' +
+      '.picture.running.ph-rinse .drum, .picture.running.ph-dry .drum { animation-duration: 2.4s; }' +
+      '.picture.running.ph-rinse .bubbles, .picture.running.ph-spin .bubbles, .picture.running.ph-dry .bubbles { animation: none; }' +
+      '.picture.running.ph-spin .drum { animation-duration: .4s; } .picture.running.ph-spin .shake { animation-duration: .15s; }' +
+      '.picture.running.ph-spin .wave, .picture.running.ph-dry .wave { opacity: 0; }' +
       '@keyframes hc-spin { to { transform: rotate(360deg); } }' +
       '@keyframes hc-wave { from { transform: translateX(-6px); } to { transform: translateX(6px); } }' +
       '@keyframes hc-shake { 0%, 100% { transform: translateX(0) rotate(0); } 25% { transform: translateX(-0.6px) rotate(-0.5deg); } 75% { transform: translateX(0.6px) rotate(0.5deg); } }' +
@@ -1742,6 +1757,7 @@ export class HomeConnectBaseCard extends HTMLElement {
       '.picture.running .tumble { animation: hc-tumble 2.4s cubic-bezier(.45,0,.55,1) infinite; }' +
       '.picture.running .heat path { animation: hc-steam 1.8s ease-out infinite; }' +
       '.picture.running .heat path:nth-child(2) { animation-delay: .6s; } .picture.running .heat path:nth-child(3) { animation-delay: 1.2s; }' +
+      '.picture.running.ph-wash .heat path, .picture.running.ph-rinse .heat path, .picture.running.ph-spin .heat path { animation: none; }' +
       '.picture.running .ovglow { animation: hc-glow 1.8s ease-in-out infinite alternate; opacity: 1; }' +
       '.picture.running .fan { animation: hc-spin 1.4s linear infinite; }' +
       '.picture.running .pour { animation: hc-pour 1.2s ease-in-out infinite; } .picture.running .cupfill { animation: hc-fill 4s ease-in-out infinite; }' +

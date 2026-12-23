@@ -167,6 +167,7 @@ export default {
   en_selected_program: 'Program selectat',
   en_active_program: 'Program activ',
   en_power: 'Alimentare',
+  en_phase: 'Faza programului',
   en_energy: 'Energie',
   en_water: 'Apă',
   en_watts: 'Putere consumată',

@@ -35,7 +35,7 @@ export class HomeConnectCardEditor extends HTMLElement {
     var domains = { operation_state: 'sensor', door: ['sensor', 'binary_sensor'], progress: 'sensor', finish_time: 'sensor',
       selected_program: 'select', active_program: ['select', 'sensor'], power: 'switch', stop: 'button',
       pause: 'button', resume: 'button', remote_start: ['binary_sensor', 'sensor'], remote_control: ['binary_sensor', 'sensor'], connectivity: 'binary_sensor',
-      salt: ['sensor', 'binary_sensor'], rinse_aid: ['sensor', 'binary_sensor'], energy: 'sensor', water: 'sensor', watts: 'sensor' };
+      salt: ['sensor', 'binary_sensor'], rinse_aid: ['sensor', 'binary_sensor'], energy: 'sensor', water: 'sensor', watts: 'sensor', phase: 'sensor' };
     // Pause / resume only exist on washers, salt / rinse aid only on dishwashers.
     var only = { pause: 'washer', resume: 'washer', salt: 'dishwasher', rinse_aid: 'dishwasher' };
     var roles = HC_OVERRIDABLE.filter((r) => !only[r] || !kind || only[r] === kind);
