@@ -2,13 +2,14 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { loadCard } from "./load.mjs";
 
-const { SmartApplianceCard, SmartApplianceMiniCard, hcKindOf, hcNormState, hcBrand, hcPhaseArt, customElements } = loadCard("smart-appliance-card.js", [
+const { SmartApplianceCard, SmartApplianceMiniCard, hcKindOf, hcNormState, hcBrand, hcPhaseArt, hcPhaseOf, customElements } = loadCard("smart-appliance-card.js", [
   "SmartApplianceCard",
   "SmartApplianceMiniCard",
   "hcKindOf",
   "hcNormState",
   "hcBrand",
   "hcPhaseArt",
+  "hcPhaseOf",
 ]);
 
 const st = (state, attributes = {}) => ({ state, attributes });
@@ -355,6 +356,42 @@ test("the program phases of every integration, as what the illustration plays", 
     ["washer", "laundryrefreshing", ""], ["washer_dryer", "laundry_drying", "dry"], ["washer", "nophase", ""],
   ];
   for (const [kind, phase, want] of cases) assert.equal(hcPhaseArt(kind, phase), want, `${kind} ${phase}`);
+});
+
+test("the step played by the illustration: phase sensor, state, hOn's numbers, else the progress", () => {
+  const cases = [
+    [["lg_thinq", "washer", undefined, "spinning"], "spin"], [["lg_thinq", "dishwasher", undefined, "rinsing"], "rinse"],
+    [["lg_thinq", "washer", undefined, "softening"], "rinse"], [["lg_thinq", "washer", undefined, "running", 90], ""],
+    [["whirlpool", "washer", undefined, "cycle_rinsing"], "rinse"], [["smartthings", "washer", "air_wash", "run"], "dry"],
+    [["hon", "washer", "3", "2"], "spin"], [["hon", "dishwasher", "3", "2"], "rinse"], [["hon", "dishwasher", "4", "2"], "dry"], [["hon", "washer", "26", "2", 90], ""],
+    [["ha_washdata", "washer", "Rinse", "running"], "rinse"], [["matter", "dishwasher", "pre-soak", "running"], "wash"],
+    [["home_connect", "dishwasher", undefined, "run", 30], "wash"], [["home_connect", "dishwasher", undefined, "run", 70], "rinse"],
+    [["home_connect", "dishwasher", undefined, "run", 90], "dry"], [["home_connect", "dishwasher", undefined, "run", 90, "dishcare_dishwasher_program_pre_rinse"], "rinse"],
+    [["home_connect", "washer", undefined, "run", 90], "spin"], [["home_connect", "washer", undefined, "run", 10, "laundry_care_washer_program_spin_spin_drain"], "spin"],
+    [["home_connect", "washer", undefined, "run", null], ""], [["home_connect", "washer_dryer", undefined, "run", 90], ""], [["home_connect", "dryer", undefined, "run", 90], ""],
+    // A phase sensor naming no step is not guessed over.
+    [["homeconnect_ws", "dishwasher", "none", "run", 90], ""],
+  ];
+  for (const [args, want] of cases) assert.equal(hcPhaseOf(...args), want, args.join(" "));
+});
+
+test("Home Connect: the illustration follows the progress, the status stays Running", () => {
+  const at = (progress) => {
+    const hass = device("home_connect", { manufacturer: "BOSCH", name: "Dishwasher", model: "SMV6" }, [
+      ["sensor.dishwasher_operation_state", "run", {}, { translation_key: "operation_state" }],
+      ["sensor.dishwasher_program_progress", progress, { unit_of_measurement: "%" }, { translation_key: "program_progress" }],
+      ["select.dishwasher_active_program", "dishcare_dishwasher_program_eco_50", { options: ["dishcare_dishwasher_program_eco_50"] }, { translation_key: "active_program" }],
+    ]);
+    return hass;
+  };
+  for (const [progress, cls] of [["20", "ph-wash"], ["70", "ph-rinse"], ["90", "ph-dry"]]) {
+    for (const Card of [SmartApplianceCard, SmartApplianceMiniCard]) {
+      const { html } = render(at(progress), {}, Card);
+      assert.match(html, new RegExp(`class="picture st-run running ${cls}"`));
+      assert.match(html, /Running/);
+    }
+  }
+  assert.match(render(at("unavailable")).html, /class="picture st-run running"/);
 });
 
 test("Home Connect Local: a delayed start set by its end (finish in) shows when it starts and ends", () => {
@@ -1082,7 +1119,7 @@ test("Whirlpool: washer cycle steps run, no controls, brand option for a Maytag"
   ]);
   assert.equal(hcKindOf(hass, "a1"), "washer");
   const { html } = render(hass, { brand: "maytag" });
-  assert.match(html, /class="picture st-run running"/);
+  assert.match(html, /class="picture st-run running ph-spin"/);
   assert.doesNotMatch(html, /data-action="(start|pause|stop)"/);
   assert.match(html, /title="Maytag"/);
   assert.equal(hcNormState("whirlpool", "complete"), "finished");
@@ -1374,6 +1411,26 @@ test("hOn: machine modes folded into the card's states, a dishwasher numbering i
   assert.equal(hcNormState("hon", "5", undefined, "dishwasher"), "ready");
   assert.match(render(hon("3", "0")).html, /data-state="pause"|Paused/);
   assert.match(render(hon("7", "0")).html, /Finished/);
+});
+
+test("hOn: a phase it has no name for never shows as a bare number", () => {
+  const pill = (html) => html.match(/<span class="stt">([^<]*)</)[1];
+  const dw = (phase) => device("hon", { manufacturer: "candy", name: "Dish Washer" }, [
+    ["sensor.dish_washer_mode", "2", {}, { translation_key: "dishwasher_mode" }],
+    ["sensor.dish_washer_program_phase", phase],
+  ]);
+  for (const [phase, label, cls] of [["1", "Prewash", "ph-wash"], ["2", "Washing", "ph-wash"], ["3", "Rinsing", "ph-rinse"], ["4", "Drying", "ph-dry"], ["6", "Hot rinse", "ph-rinse"]]) {
+    const { html } = render(dw(phase));
+    assert.equal(pill(html), label);
+    assert.match(html, new RegExp(`class="picture st-run running ${cls}"`));
+  }
+  for (const phase of ["0", "5", "9"]) assert.equal(pill(render(dw(phase)).html), "Running", phase);
+  const named = dw("3");
+  named.formatEntityState = (s) => (s.state === "3" ? "Rinse (hOn)" : s.state);
+  assert.equal(pill(render(named).html), "Rinse (hOn)", "hOn's own name first");
+  const washer = hon("2", "22");
+  washer.formatEntityState = (s) => s.state;
+  assert.equal(pill(render(washer).html), "Running", "a washer's unnamed phase");
 });
 
 test("hOn: dishwasher and tumble dryer told apart, salt and rinse aid alerts, ovens and air conditioners left out", () => {

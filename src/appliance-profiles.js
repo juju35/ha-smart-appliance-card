@@ -1200,10 +1200,44 @@ export function hcPhaseArt(kind, phase) {
   if (HC_PHASED.indexOf(kind) < 0 || !phase) return '';
   // « laundry » holds « dry » (Home Connect Local's laundryrefreshing).
   var p = String(phase).toLowerCase().replace(/laundry/g, '');
-  if (/dry/.test(p)) return 'dry';
+  // Samsung's air wash refreshes the laundry in hot air.
+  if (/dry|air_?wash|warm_air/.test(p)) return 'dry';
   if (/spin/.test(p)) return kind === 'dishwasher' ? '' : 'spin';
-  if (/rins/.test(p)) return 'rinse';
+  // LG's softening is its last rinse.
+  if (/rins|^softening/.test(p)) return 'rinse';
   return /wash|soak/.test(p) ? 'wash' : '';
+}
+// hOn numbers its phases, a dishwasher its own way.
+export var HC_HON_PHASES = { 1: 'wash', 2: 'wash', 3: 'spin', 4: 'rinse', 5: 'rinse', 6: 'rinse', 7: 'dry', 8: 'dry', 11: 'spin', 14: 'wash', 15: 'wash',
+  16: 'wash', 17: 'rinse', 18: 'rinse', 25: 'wash', 27: 'wash' };
+export var HC_HON_DISHWASHER_PHASES = { 1: 'wash', 2: 'wash', 3: 'rinse', 4: 'dry', 6: 'rinse' };
+// Their names (ph_*): hOn has none for a dishwasher, whose sensor shows the bare number.
+export var HC_HON_DISHWASHER_LABELS = { 1: 'prewash', 2: 'wash', 3: 'rinse', 4: 'dry', 6: 'hot_rinse' };
+// Integrations whose state sensor is the step itself (LG "spinning", Whirlpool "cycle_rinsing").
+export var HC_STATE_IS_STEP = ['lg_thinq', 'whirlpool'];
+// The step from the progress of the program, for an appliance that doesn't report it (Home Connect): the usual share of
+// each step. Only for the illustration, the status never names a guess. No washer-dryer: nothing tells whether it will dry.
+export function hcPhaseGuess(kind, progress, program) {
+  if (progress == null || (kind !== 'dishwasher' && kind !== 'washer')) return '';
+  var p = String(program || '').toLowerCase();
+  if (kind === 'dishwasher') {
+    if (/pre_?rinse$/.test(p)) return 'rinse';
+    return progress < 65 ? 'wash' : (progress < 80 ? 'rinse' : 'dry');
+  }
+  // Programs that only rinse, spin or drain.
+  if (/program_rinse/.test(p)) return progress < 60 ? 'rinse' : 'spin';
+  if (/program_spin/.test(p)) return 'spin';
+  if (/program_drain/.test(p)) return '';
+  return progress < 60 ? 'wash' : (progress < 85 ? 'rinse' : 'spin');
+}
+// The step the illustration plays: the phase sensor's, else the state's own, else a guess from the progress.
+export function hcPhaseOf(platform, kind, phase, raw, progress, program) {
+  if (HC_PHASED.indexOf(kind) < 0) return '';
+  if (phase !== undefined) {
+    var art = platform === 'hon' && /^\d+$/.test(phase) ? (kind === 'dishwasher' ? HC_HON_DISHWASHER_PHASES : HC_HON_PHASES)[phase] : hcPhaseArt(kind, phase);
+    return art || '';
+  }
+  return HC_STATE_IS_STEP.indexOf(platform) >= 0 ? hcPhaseArt(kind, raw) : hcPhaseGuess(kind, progress, program);
 }
 // The illustration with its state: animated while running, a badge when paused, delayed or done.
 // `lit`: animated without running (a wine cabinet with its light on). `phase`: the step it plays (hcPhaseArt).

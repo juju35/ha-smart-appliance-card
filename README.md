@@ -377,7 +377,9 @@ The other states animate the badge on the illustration, the same for every appli
 | Delayed start | <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/screenshots/dishwasher-delayed.gif" alt="dishwasher delayed start" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/screenshots/washer-delayed.gif" alt="washer delayed start" width="400"> |
 | Delayed start, dark | <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/screenshots/dishwasher-delayed-dark.gif" alt="dishwasher delayed start dark" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/screenshots/washer-delayed-dark.gif" alt="washer delayed start dark" width="400"> |
 
-When the integration reports the **phase of the program** (Home Connect Local, Miele, SmartThings, Electrolux, LocalThings…, or a sensor set under `entities` › `phase`), the status names it and the illustration follows: a dishwasher washes in spray and steam, rinses in a quick spray and dries in warm air; a washing machine rinses in calm water and spins fast; a washer-dryer dries in warm air.
+The illustration follows the **phase of the program** with every integration. Home Connect Local, Miele, Miele@LAN, SmartThings, LocalThings, LG ThinQ, Whirlpool, Electrolux, hOn, Matter and WashData report it (or a sensor set under `entities` › `phase`), and the status names it. Home Connect doesn't: the card works the step out from the program's progress, for the illustration of a dishwasher or a washing machine only, and the status stays *Running*. The same goes for any appliance with a progress and no phase sensor.
+
+The steps: a dishwasher washes in spray and steam, rinses in a quick spray and dries in warm air; a washing machine rinses in calm water and spins fast; a washer-dryer dries in warm air.
 
 | | Dishwasher | Washing machine |
 |---|---|---|
