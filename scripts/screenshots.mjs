@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { writeIfChanged } from "./pixels.mjs";
+import { mine } from "./shard.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 // Fixed clock and time zone: "Ends at …" in the captures does not depend on when they are taken.
@@ -99,7 +100,7 @@ const launch = () =>
 // Renders each shot { file, type, theme, width, config, hass?, after? } into screenshots/<file>.png.
 export async function render(shots, { icons = {}, hass = {}, extra = "" } = {}) {
   const browser = await launch();
-  for (const s of shots) {
+  for (const s of shots.filter(mine)) {
     const page = await openCard(browser, s, { icons, hass, extra });
     if (s.after) await s.after(page);
     await page.waitForTimeout(400);
@@ -123,6 +124,7 @@ export async function render(shots, { icons = {}, hass = {}, extra = "" } = {}) 
 // the card's own animations (they live in its shadow root), so every shadow root is walked as well: without that the
 // animations ran freely and each run wrote different GIFs.
 export async function animate(shot, { icons = {}, hass = {}, extra = "", fps = 20, seconds = 3 } = {}) {
+  if (!mine()) return;
   const browser = await launch();
   const page = await openCard(browser, shot, { icons, hass, extra });
   await page.waitForTimeout(300);
