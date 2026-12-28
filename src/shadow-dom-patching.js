@@ -9,6 +9,7 @@ import { HC_CYCLE_ACTIVE, HC_CYCLE_HISTORY, HC_CYCLE_REFRESH, HC_DOOR_GRACE, HC_
 import { HC_BEAN_DOSE, HC_BEVERAGES, HC_COFFEE_DAYS, HC_COFFEE_REFRESH, HC_DESCALE_EVERY, HC_HOPPER_CAPACITY, HC_TANK_CAPACITY, HC_WATER_DOSE, HC_ALERT_ON, hcAlarmText, HC_WASHDATA_OWN_LABEL, HC_ALL_ROLES, HC_ART, HC_ART_OPEN, HC_BRAND_LOGOS, HC_CMD_PRESS, HC_CMD_SELECTS, HC_CMD_TOGGLES, HC_COLD, HC_CUSTOM_ALERT_ON, HC_FREEZER_WORDS, HC_HON_DISHWASHER_LABELS, HC_HOT, HC_NO_PHASE, HC_OPERATION_OPTIONS, HC_PROFILES, HC_PX, HC_STATE_COLORS, HC_TOO_WARM, hcBrand, hcChip, hcCustomAlerts, hcDeviceRoles, hcFindDevice, hcFocusKey, hcHumanize, hcKindOf, hcMinutes, hcNormState, hcOwnEntities, hcPhaseOf, hcPicture, hcRows, hcTempPairs } from "./appliance-profiles.js";
 import { hcCoffeeDays, hcCoffeePace, hcDayStart, hcGrams, hcZone } from "./coffee.js";
 import { HC_BANNER_DROP, HC_BANNER_STYLE, HC_ICON_COLORS, HC_LAUNDRY, HC_SCENES, PILL_GAP_PX, PILL_GROUND_PX, hcIsNight } from "./illustrated-header.js";
+import { fitRoom, roomBackdrop, roomTypeOf } from "./room-scene.js";
 
 export var hcUid = 0;
 
@@ -356,6 +357,7 @@ export class HomeConnectBaseCard extends HTMLElement {
       });
       if (out) t.classList.add("pill-dot");
     }
+    fitRoom(this.shadowRoot);
   }
 
   // <ha-card> (Lit) draws its slot a microtask after it is created: until then the card's content has no size, and the
@@ -1605,9 +1607,11 @@ export class HomeConnectBaseCard extends HTMLElement {
     var art = String(o.art).replace(/(id="|url\(#)hc-/g, `$1hc${this._uid}-`);
     var drop = HC_BANNER_DROP[o.kind] ? ` style="--hc-drop: ${HC_BANNER_DROP[o.kind]}px"` : '';
     var zoom = this._zoomButton();
-    return `<div class="banner sc-${scene}${night ? ' night' : ''}${zoom ? ' has-zoom' : ''}">` +
-      `<svg class="scene" viewBox="0 0 200 80" preserveAspectRatio="xMaxYMax meet" aria-hidden="true">${HC_SCENES[scene](night)}</svg>` +
-      '<div class="ground"></div>' +
+    var room = roomTypeOf(c);
+    return `<div class="banner ${room ? 'in-room' : `sc-${scene}`}${night ? ' night' : ''}${zoom ? ' has-zoom' : ''}">` +
+      (room ? roomBackdrop(room, night, [416, 44, 52, 46])
+        : `<svg class="scene" viewBox="0 0 200 80" preserveAspectRatio="xMaxYMax meet" aria-hidden="true">${HC_SCENES[scene](night)}</svg>`) +
+      (room ? '' : '<div class="ground"></div>') +
       `<div class="htext"><div class="logo" aria-hidden="true"><ha-icon icon="${hcEsc(c.icon || o.icon)}"></ha-icon>${this._bannerBadge()}</div>` +
       `<div class="titles"><div class="trow"><div class="name">${hcEsc(o.name)}</div>${this._pill(o.status, o.tone)}</div><div class="sub" title="${hcEsc(o.sub)}">${hcEsc(o.sub)}</div></div></div>` +
       `<div class="bart"${drop}>${hcPicture(art, o.state, true, this._lit, this._phase)}</div>` + zoom +
