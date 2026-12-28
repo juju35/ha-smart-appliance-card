@@ -847,3 +847,10 @@ test("editor offers the too warm thresholds on cold appliances only", () => {
     assert.ok(editor("fridge", {})._form.computeHelper({ name: n }));
   }
 });
+
+test("room_type: another room behind the appliance", () => {
+  const banner = (config) => render(HomeConnectWasherCard, mockHass(), config);
+  assert.doesNotMatch(banner({}), /<svg class="room-backdrop"/);
+  assert.match(banner({ room_type: "garage" }), /class="banner in-room"[\s\S]*<svg class="room-furniture"/);
+  assert.doesNotMatch(banner({ room_type: "none" }), /<svg class="room-furniture"|<svg class="scene"/);
+});

@@ -617,6 +617,8 @@ await render(
     { file: "dishwasher-mini-dark", type: "smart-appliance-mini-card", device: "dw", theme: "dark", width: 380, config: {} },
     { file: "washer-mini", type: "smart-appliance-mini-card", device: "wm", theme: "light", width: 380, config: {} },
     { file: "washer-mini-dark", type: "smart-appliance-mini-card", device: "wm", theme: "dark", width: 380, config: {} },
+    { file: "washer-mini-room", type: "smart-appliance-mini-card", device: "wm", theme: "light", width: 380, config: { room_type: "garage" } },
+    { file: "washer-mini-room-dark", type: "smart-appliance-mini-card", device: "wm", theme: "dark", width: 380, config: { room_type: "garage" } },
     {
       file: "washer-mini-zoom", type: "smart-appliance-mini-card", device: "wm", theme: "light", width: 460, config: {},
       after: async (page) => {

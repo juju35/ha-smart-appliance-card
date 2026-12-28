@@ -3,6 +3,7 @@
 // a 200 × 80 picture drawn at the banner's right, over a 10 px tiled floor strip edge to edge; the appliance's own
 // illustration (HC_ART, with its animations) stands on the strip at the right.
 import { HC_STATE_COLORS } from "./appliance-profiles.js";
+import { ROOM_STYLE } from "./room-scene.js";
 
 export var hcWin = (x, y, w, h, n) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="1.5" fill="${n ? '#1b2f52' : '#bfe0f7'}" stroke="${n ? '#4a5568' : '#fff'}" stroke-width="1.6"/>` +
   (n ? `<circle cx="${x + w * 0.7}" cy="${y + h * 0.3}" r="2.4" fill="#f3eed2"/>` : `<circle cx="${x + w * 0.7}" cy="${y + h * 0.35}" r="3" fill="#ffd65a"/>`) +
@@ -55,12 +56,13 @@ export function hcIsNight(hass, config) {
 // The banner, 90 px high on the full and the mini card, edge to edge at the top of the card (over its 12 px padding).
 // The room fills the right (at most 250 px, faded in on its left), the text sits on the wall colour at the left, and
 // the appliance (72 px high) stands on the floor strip. Cards of 300 px or less keep the appliance and drop the room.
-export var HC_BANNER_STYLE = '<style>' +
+export var HC_BANNER_STYLE = '<style>' + ROOM_STYLE +
   '.banner { position: relative; flex: none; height: 90px; margin: -12px -12px 0; overflow: hidden;' +
     ' border-radius: var(--ha-card-border-radius, 12px) var(--ha-card-border-radius, 12px) 0 0;' +
     ' --sky-text: #0d2a45; --sky-muted: #3b5b78; color: var(--sky-text); background: #eef3f4; }' +
   '.banner.sc-laundry { background: #e9f3f7; } .banner.night { --sky-text: #fff; --sky-muted: rgba(255,255,255,.78); background: #283040; }' +
   '.banner.night.sc-laundry { background: #25313a; }' +
+  '.banner.in-room { background: #f6ecdf; } .banner.night.in-room { background: #2a2521; }' +
   '.banner .scene { position: absolute; right: 0; bottom: 10px; height: 80px; width: min(250px, 62%);' +
     ' -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 14%); mask-image: linear-gradient(90deg, transparent 0, #000 14%); }' +
   // The floor: a 10 px strip of tiles, edge to edge.

@@ -4,8 +4,9 @@ import { hcLang, hcT } from "./i18n-helpers.js";
 import { HC_BRANDS, HC_COLD, HC_KINDS, HC_OVERRIDABLE, HC_PLATFORMS, HC_ROLES } from "./appliance-profiles.js";
 import { HomeConnectDishwasherCard, HomeConnectWasherCard, SmartApplianceCard } from "./shadow-dom-patching.js";
 import { HomeConnectDishwasherMiniCard, HomeConnectWasherMiniCard, SmartApplianceMiniCard } from "./mini-cards.js";
+import { ROOM_TYPES } from "./room-scene.js";
 
-export var HC_EDITOR_DEFAULTS = { illustration: true, illustration_theme: 'auto', show_title: true, show_subtitle: true, show_program: true, show_controls: true, show_options: true, show_alerts: true, show_power: true, show_energy: true, show_water: true, show_settings: true, zoom: true };
+export var HC_EDITOR_DEFAULTS = { illustration: true, illustration_theme: 'auto', room_type: 'default', show_title: true, show_subtitle: true, show_program: true, show_controls: true, show_options: true, show_alerts: true, show_power: true, show_energy: true, show_water: true, show_settings: true, zoom: true };
 
 export class HomeConnectCardEditor extends HTMLElement {
   setConfig(config) {
@@ -59,6 +60,7 @@ export class HomeConnectCardEditor extends HTMLElement {
         type: 'grid', name: '', schema: [
           { name: 'illustration', selector: { boolean: {} } },
           { name: 'illustration_theme', selector: { select: { mode: 'dropdown', options: ['auto', 'day', 'night'].map((v) => ({ value: v, label: t(`theme_${v}`) })) } } },
+          { name: 'room_type', selector: { select: { mode: 'dropdown', options: ['default', ...ROOM_TYPES].map((v) => ({ value: v, label: t(`room_${v}`) })) } } },
         ],
       },
       {

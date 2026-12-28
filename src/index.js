@@ -5,6 +5,8 @@ import "./i18n/hci18n.js";
 import "./i18n-helpers.js";
 import "./appliance-profiles.js";
 import "./coffee.js";
+import "./room-furniture.js";
+import "./room-scene.js";
 import "./illustrated-header.js";
 import "./base-card.js";
 import "./shadow-dom-patching.js";
