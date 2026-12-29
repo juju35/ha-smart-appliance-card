@@ -63,6 +63,8 @@ export class ApplianceOverviewCard extends OvCard {
     let card = readers.get(conf.entity);
     if (card?._ovKey !== key) {
       card = document.createElement("smart-appliance-card");
+      // Just after the card picker was open, a new card waits to be on screen before it reads anything: this one never is.
+      card._plRelease?.();
       card.setConfig(config);
       card._ovKey = key;
       readers.set(conf.entity, card);
@@ -74,7 +76,13 @@ export class ApplianceOverviewCard extends OvCard {
   _item(conf) {
     const card = this._reader(conf);
     const v = card._view;
-    if (!v) return { id: conf.entity, conf, fullName: conf.name || conf.entity, pic: "", tone: REST, na: true, state: this._t("st_unavailable"), label: this._t("st_unavailable") };
+    if (!v) {
+      // Not read (an older copy of the card loaded beside this one): what Home Assistant says of it, never « unavailable » for nothing.
+      const st = this._hass.states[conf.entity];
+      const na = !st || st.state === "unavailable";
+      const label = na ? this._t("st_unavailable") : this._hass.formatEntityState?.(st) || st.state;
+      return { id: conf.entity, conf, fullName: conf.name || st?.attributes?.friendly_name || conf.entity, pic: "", tone: REST, na, state: label, label };
+    }
     const { ent } = card._r;
     const warnings = v.chips.filter((c) => c.includes("chip warn")).map(wordsOf);
     const extras = v.online && HC_PROFILES[v.kind].simple ? v.chips.filter((c) => c.includes("chip extra")).map(wordsOf).filter((w) => w !== this._t("remote_on")).slice(0, 2) : [];
