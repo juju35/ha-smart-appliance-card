@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.27.1 - 2026-12-29
+
+### Fixes
+- **Overview**: appliances that work were shown as *Unavailable*, without their picture, when the overview was drawn just after the card picker of Home Assistant had been open, in a room of House Card for instance (juju35/ha-house-card#23).
+
 ## 2.27.0 - 2026-12-29
 
 ### Features

@@ -290,3 +290,18 @@ live("the card folds on its header, by itself when nothing is on in it", TAG, { 
   await set(undefined);
   assert.deepEqual(await now(), [false, undefined, true], "nothing to fold unless asked");
 });
+
+live("drawn just after the card picker was open, the appliances are read all the same", TAG, {}, async (page) => {
+  const seen = await page.evaluate(async (tag) => {
+    const { hass } = document.querySelector(tag);
+    // The picker asks each card for its example: the next ones made wait to be on screen
+    for (let i = 0; i < 3; i++) customElements.get("smart-appliance-card").getStubConfig(hass);
+    const el = document.createElement(tag);
+    el.setConfig({ type: `custom:${tag}`, entities: ["sensor.dish_state", "sensor.wash_state"] });
+    document.body.append(el);
+    el.hass = hass;
+    await new Promise((r) => setTimeout(r, 50));
+    return el._items.map((x) => [x.na, !!x.v, !!x.pic]);
+  }, TAG);
+  assert.deepEqual(seen, [[false, true, true], [false, true, true]]);
+});
