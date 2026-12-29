@@ -110,6 +110,8 @@ export class ApplianceOverviewCard extends OvCard {
       tone: error ? HC_STATE_COLORS.error : calm ? (alert && v.online ? WARN : REST) : HC_STATE_COLORS[v.state],
       on: !calm || !!alert,
       na: !v.online,
+      // An error, or something it waits for.
+      urgent: v.online && RANKS[v.state] > 4,
       rank: v.online ? RANKS[v.state] || (alert ? 1 : 0) : 0,
       whole: runs && v.progress != null,
       kindName: this._t(v.look),

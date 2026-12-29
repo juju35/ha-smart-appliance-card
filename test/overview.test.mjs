@@ -234,3 +234,21 @@ live("the editor configures the card it draws with once, not at each update", `$
   });
   assert.equal(times, 0);
 });
+
+live("a new alert takes its place ten seconds after the card was touched, by itself", TAG, {}, async (page) => {
+  const places = await page.evaluate(async () => {
+    const { el } = window;
+    const at = () => el._items.findIndex((x) => x.id === "sensor.oven_state");
+    const before = at();
+    el.shadowRoot.querySelector("ha-card").dispatchEvent(new Event("pointermove", { bubbles: true, composed: true }));
+    el._settled = Date.now() - 9700;
+    const { hass } = el;
+    el.hass = { ...hass, states: { ...hass.states, "sensor.oven_state": { ...hass.states["sensor.oven_state"], ...{ state: "error" } } } };
+    const held = at();
+    await new Promise((r) => setTimeout(r, 600));
+    return { before, held, after: at() };
+  });
+  assert.ok(places.before > 0);
+  assert.equal(places.held, places.before);
+  assert.equal(places.after, 0);
+});

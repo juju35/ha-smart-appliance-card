@@ -8,7 +8,7 @@
 - A room with a **single appliance** gets that appliance's own header, with its button and its progress, rather than a list of one.
 - Its visual editor lists the appliances: drag them in the order you want, tap a picture to choose another one, hide one with its eye.
 - New option `picture`, on the full and the mini card too: the drawing of another type of appliance.
-- The page never jumps: a card unfolds under the row of its tile, and the tiles keep their places for a minute after they moved or the card was touched.
+- The page never jumps: a card unfolds under the row of its tile, and the tiles keep their places for a minute after they moved or the card was touched (ten seconds for a new alert).
 
 ## 2.25.0 - 2026-12-28
 
