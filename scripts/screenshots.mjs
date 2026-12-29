@@ -601,6 +601,8 @@ dishwasherOpen["sensor.dishwasher_door"].state = "open";
 const washerOpen = structuredClone(states);
 washerOpen["sensor.washer_door"].state = "open";
 
+const OVERVIEW = ["sensor.dishwasher_operation_state", "sensor.washer_operation_state", "sensor.oven_operation_state", "sensor.hob_current_status", "sensor.espresso_operation_state"];
+
 await render(
   [
     { file: "dishwasher", type: "smart-appliance-card", device: "dw", theme: "light", width: 460, config: {} },
@@ -680,6 +682,15 @@ await render(
         commands: ["input_select.fridge_program", "input_boolean.fridge_night_eco", "script.fridge_send_program"],
       },
     })),
+    // The overview: its tiles, an appliance unfolded, its plain header, a single appliance.
+    { file: "overview-tiles", type: "smart-appliance-overview-card", theme: "light", width: 460, config: { entities: OVERVIEW } },
+    { file: "overview-tiles-dark", type: "smart-appliance-overview-card", theme: "dark", width: 460, config: { entities: OVERVIEW } },
+    { file: "overview-open", type: "smart-appliance-overview-card", theme: "light", width: 460, config: { entities: OVERVIEW }, after: (page) => page.locator('[data-k="o-sensor.washer_operation_state"]').click() },
+    { file: "overview-open-dark", type: "smart-appliance-overview-card", theme: "dark", width: 460, config: { entities: OVERVIEW }, after: (page) => page.locator('[data-k="o-sensor.washer_operation_state"]').click() },
+    { file: "overview-plain", type: "smart-appliance-overview-card", theme: "light", width: 460, config: { entities: OVERVIEW, illustration: false } },
+    { file: "overview-plain-dark", type: "smart-appliance-overview-card", theme: "dark", width: 460, config: { entities: OVERVIEW, illustration: false } },
+    { file: "overview-single", type: "smart-appliance-overview-card", theme: "light", width: 460, config: { entities: ["sensor.dishwasher_operation_state"] } },
+    { file: "overview-single-dark", type: "smart-appliance-overview-card", theme: "dark", width: 460, config: { entities: ["sensor.dishwasher_operation_state"] } },
     ...MINIS.flatMap(([brand, device, config = {}]) => ["light", "dark"].map((theme) => ({
       file: `mini-${brand}${theme === "light" ? "" : "-dark"}`, type: "smart-appliance-mini-card", device, theme, width: 380, config,
     }))),

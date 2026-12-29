@@ -8,7 +8,7 @@
 import { HC_CYCLE_ACTIVE, HC_CYCLE_HISTORY, HC_CYCLE_REFRESH, HC_DOOR_GRACE, HC_DOOR_HISTORY, HC_ERROR_TIMEOUT, HC_NO_POWER_OFF, HC_RETRYABLE, HC_RETRY_DELAY, hcCycleEnergy, hcDelay, hcErrText, hcEsc, hcLang, hcLocale, hcNoPowerOff, hcSince, hcT } from "./i18n-helpers.js";
 import { HC_BEAN_DOSE, HC_BEVERAGES, HC_COFFEE_DAYS, HC_COFFEE_REFRESH, HC_DESCALE_EVERY, HC_HOPPER_CAPACITY, HC_TANK_CAPACITY, HC_WATER_DOSE, HC_ALERT_ON, hcAlarmText, HC_WASHDATA_OWN_LABEL, HC_ALL_ROLES, HC_ART, HC_ART_OPEN, HC_BRAND_LOGOS, HC_CMD_PRESS, HC_CMD_SELECTS, HC_CMD_TOGGLES, HC_COLD, HC_CUSTOM_ALERT_ON, HC_FREEZER_WORDS, HC_HON_DISHWASHER_LABELS, HC_HOT, HC_NO_PHASE, HC_OPERATION_OPTIONS, HC_PROFILES, HC_PX, HC_STATE_COLORS, HC_TOO_WARM, hcBrand, hcChip, hcCustomAlerts, hcDeviceRoles, hcFindDevice, hcFocusKey, hcHumanize, hcKindOf, hcMinutes, hcNormState, hcOwnEntities, hcPhaseOf, hcPicture, hcRows, hcTempPairs } from "./appliance-profiles.js";
 import { hcCoffeeDays, hcCoffeePace, hcDayStart, hcGrams, hcZone } from "./coffee.js";
-import { HC_BANNER_DROP, HC_BANNER_STYLE, HC_ICON_COLORS, HC_LAUNDRY, HC_SCENES, PILL_GAP_PX, PILL_GROUND_PX, hcIsNight } from "./illustrated-header.js";
+import { HC_BANNER_DROP, HC_BANNER_STYLE, HC_ICON_COLORS, HC_LAUNDRY, HC_SCENES, hcSceneOf, PILL_GAP_PX, PILL_GROUND_PX, hcIsNight } from "./illustrated-header.js";
 import { fitRoom, roomBackdrop, roomTypeOf } from "./room-scene.js";
 
 export var hcUid = 0;
@@ -82,6 +82,107 @@ export const hcTextWidth = (el) => {
   }
   return Math.max(w, el.scrollWidth > el.clientWidth ? el.scrollWidth : el.getBoundingClientRect().width);
 };
+
+// The appliance's picture and its animations (the overview draws them too).
+export var HC_PICTURE_STYLE =
+  '.picture { width: 72px; height: 84px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }' +
+  '.picture svg { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 3px 6px rgba(0,0,0,0.18)); }' +
+  '.picture .led { fill: var(--hc-color); }' +
+  '.picture { position: relative; }' +
+  '.pbadge { position: absolute; right: -4px; bottom: 2px; width: 30%; aspect-ratio: 1; min-width: 20px; border-radius: 50%; display: grid; place-items: center;' +
+    ' background: var(--hc-color); fill: #fff; box-shadow: 0 0 0 2px var(--card-background-color, #fff), 0 2px 6px rgba(0,0,0,0.25);' +
+    ' animation: hc-pop 0.35s cubic-bezier(.3,1.6,.6,1) both; }' +
+  '.pbadge svg { width: 72%; height: 72%; filter: none; overflow: visible; }' +
+  '.st-pause .pbadge { animation: hc-pop 0.35s cubic-bezier(.3,1.6,.6,1) both, hc-breathe 2s ease-in-out 0.4s infinite; }' +
+  '.pbadge .hand-h, .pbadge .hand-m { transform-box: view-box; transform-origin: 12px 12px; }' +
+  '.st-delayedstart .pbadge .hand-m { animation: hc-spin 3s linear infinite; }' +
+  '.st-delayedstart .pbadge .hand-h { animation: hc-spin 36s linear infinite; }' +
+  '.pbadge .check { stroke-dasharray: 20; stroke-dashoffset: 0; animation: hc-draw 0.5s ease-out 0.2s both; }' +
+  '.picture .sparkles { position: absolute; inset: 0; width: 100%; height: 100%; fill: var(--hc-color); pointer-events: none; filter: none; }' +
+  '.sparkles path { transform-box: fill-box; transform-origin: center; animation: hc-twinkle 1.8s ease-in-out infinite; }' +
+  '.sparkles path:nth-child(2) { animation-delay: 0.6s; } .sparkles path:nth-child(3) { animation-delay: 1.2s; }' +
+  '.st-pause svg:not(.sparkles):first-child, .st-delayedstart svg:first-child { opacity: 0.85; }' +
+  '@keyframes hc-pop { from { transform: scale(0); } to { transform: scale(1); } }' +
+  '@keyframes hc-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(0.88); } }' +
+  '@keyframes hc-draw { from { stroke-dashoffset: 20; } to { stroke-dashoffset: 0; } }' +
+  '@keyframes hc-twinkle { 0%, 100% { opacity: 0; transform: scale(0.4) rotate(0); } 50% { opacity: 1; transform: scale(1) rotate(45deg); } }' +
+  '.picture .floor { opacity: 0; transition: opacity 0.6s; } .picture .floor-c { stop-color: var(--hc-color); }' +
+  '.picture.running .floor { opacity: 1; }' +
+  '.picture .drum, .picture .wave { transform-box: view-box; }' +
+  '.picture .drum { transform-origin: 40px 55px; }' +
+  '.picture .shake, .picture .steam path, .picture .drops, .picture .bubbles { transform-box: view-box; }' +
+  '.picture .shake { transform-origin: 40px 92px; }' +
+  '.picture .steam path, .picture .drops, .picture .bubbles { opacity: 0; }' +
+  '.picture .bubbles { fill: #fff; }' +
+  '.picture.running .drum { animation: hc-spin 1.2s linear infinite; }' +
+  '.picture.running .wave { animation: hc-wave 0.8s ease-in-out infinite alternate; }' +
+  '.picture.running .shake { animation: hc-shake 0.3s ease-in-out infinite; }' +
+  '.picture.running .bubbles { animation: hc-rise 1.6s ease-in infinite; }' +
+  '.picture.running .led { animation: hc-blink 1.6s ease-in-out infinite; }' +
+  '.picture.running .floor { animation: hc-glow 2.2s ease-in-out infinite alternate; }' +
+  '.picture.running .steam path { animation: hc-steam 2.4s ease-out infinite; }' +
+  '.picture.running .steam path:nth-child(2) { animation-delay: 0.8s; }' +
+  '.picture.running .steam path:nth-child(3) { animation-delay: 1.6s; }' +
+  '.picture.running .drops { animation: hc-spray 1.1s ease-in-out infinite; }' +
+  // The step of the program (hcPhaseArt). A dishwasher washes in spray and steam, rinses in a quick cold spray, dries
+  // in warm air; a washer rinses in still water, spins fast and shaking; a washer-dryer dries without its laundry
+  // racing, its warm air only then.
+  '.picture .warm path { opacity: 0; transform-box: view-box; }' +
+  '.picture.running.ph-rinse .steam path, .picture.running.ph-dry .drops { animation: none; }' +
+  '.picture.running.ph-rinse .drops { animation-duration: .55s; }' +
+  '.picture.running.ph-dry .warm path { animation: hc-steam 1.8s ease-out infinite; }' +
+  '.picture.running.ph-dry .warm path:nth-child(2) { animation-delay: .6s; } .picture.running.ph-dry .warm path:nth-child(3) { animation-delay: 1.2s; }' +
+  '.picture.running.ph-rinse .drum, .picture.running.ph-dry .drum { animation-duration: 2.4s; }' +
+  '.picture.running.ph-rinse .bubbles, .picture.running.ph-spin .bubbles, .picture.running.ph-dry .bubbles { animation: none; }' +
+  '.picture.running.ph-spin .drum { animation-duration: .4s; } .picture.running.ph-spin .shake { animation-duration: .15s; }' +
+  '.picture.running.ph-spin .wave, .picture.running.ph-dry .wave { opacity: 0; }' +
+  '@keyframes hc-spin { to { transform: rotate(360deg); } }' +
+  '@keyframes hc-wave { from { transform: translateX(-6px); } to { transform: translateX(6px); } }' +
+  '@keyframes hc-shake { 0%, 100% { transform: translateX(0) rotate(0); } 25% { transform: translateX(-0.6px) rotate(-0.5deg); } 75% { transform: translateX(0.6px) rotate(0.5deg); } }' +
+  '@keyframes hc-rise { 0% { opacity: 0; transform: translateY(4px); } 30% { opacity: 0.8; } 100% { opacity: 0; transform: translateY(-14px); } }' +
+  '@keyframes hc-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }' +
+  '@keyframes hc-glow { from { opacity: 0.45; } to { opacity: 1; } }' +
+  '@keyframes hc-steam { 0% { opacity: 0; transform: translateY(2px); } 30% { opacity: 0.7; } 100% { opacity: 0; transform: translateY(-10px); } }' +
+  '@keyframes hc-spray { 0%, 100% { opacity: 0; transform: translateY(6px); } 40% { opacity: 0.85; } 70% { opacity: 0.5; transform: translateY(-4px); } }' +
+  // New appliances: tumbling laundry, heat, oven glow and fan, coffee pour, hood air and light, frost and cold air,
+  // glowing hob zones, microwave light and plate, the Styler's swaying shirt.
+  '.picture .tumble, .picture .heat, .picture .fan, .picture .air, .picture .pour, .picture .frost path, .picture .cold, .picture .smoke { transform-box: view-box; }' +
+  '.picture .tumble { transform-origin: 40px 55px; } .picture .fan { transform-origin: 40px 54px; transform-box: view-box; }' +
+  '.picture .heat path, .picture .air path, .picture .cold, .picture .pour, .picture .smoke { opacity: 0; }' +
+  '.picture .ovglow { opacity: .15; transition: opacity .6s; } .picture .beam { opacity: 0; transition: opacity .6s; }' +
+  '.picture .frost path { opacity: .35; transform-box: fill-box; transform-origin: center; } .picture .cupfill { transform-box: fill-box; transform-origin: bottom; transform: scaleY(.4); }' +
+  '.picture.running .tumble { animation: hc-tumble 2.4s cubic-bezier(.45,0,.55,1) infinite; }' +
+  '.picture.running .heat path { animation: hc-steam 1.8s ease-out infinite; }' +
+  '.picture.running .heat path:nth-child(2) { animation-delay: .6s; } .picture.running .heat path:nth-child(3) { animation-delay: 1.2s; }' +
+  '.picture.running.ph-wash .heat path, .picture.running.ph-rinse .heat path, .picture.running.ph-spin .heat path { animation: none; }' +
+  '.picture.running .ovglow { animation: hc-glow 1.8s ease-in-out infinite alternate; opacity: 1; }' +
+  '.picture.running .fan { animation: hc-spin 1.4s linear infinite; }' +
+  '.picture.running .pour { animation: hc-pour 1.2s ease-in-out infinite; } .picture.running .cupfill { animation: hc-fill 4s ease-in-out infinite; }' +
+  '.picture.running .air path { animation: hc-rise 1.4s ease-in infinite; }' +
+  '.picture.running .air path:nth-child(2) { animation-delay: .45s; } .picture.running .air path:nth-child(3) { animation-delay: .9s; }' +
+  '.picture.running .smoke { animation: hc-rise 1.6s ease-in infinite; }' +
+  '.picture.running .beam { opacity: 1; animation: hc-glow 2.2s ease-in-out infinite alternate; }' +
+  '.picture.running .frost path { animation: hc-twinkle 2s ease-in-out infinite; }' +
+  '.picture.running .frost path:nth-child(2) { animation-delay: .7s; } .picture.running .frost path:nth-child(3) { animation-delay: 1.4s; }' +
+  '.picture.running .cold { animation: hc-wave 1.6s ease-in-out infinite alternate, hc-glow 1.6s ease-in-out infinite alternate; opacity: .8; }' +
+  '@keyframes hc-tumble { 0% { transform: rotate(0); } 45% { transform: rotate(200deg); } 55% { transform: rotate(180deg); } 100% { transform: rotate(360deg); } }' +
+  '@keyframes hc-pour { 0%, 100% { opacity: 0; } 20%, 80% { opacity: 1; } }' +
+  '@keyframes hc-fill { 0% { transform: scaleY(.4); } 70%, 100% { transform: scaleY(3.4); } }' +
+  '.picture .zones { opacity: 0; transition: opacity .6s; } .picture .mwlight { opacity: 0; transition: opacity .6s; }' +
+  '.picture .food, .picture .mark, .picture .sway { transform-box: view-box; } .picture .food, .picture .mark { transform-origin: 32px 58px; } .picture .sway { transform-origin: 40px 16px; }' +
+  '.picture .waves path { opacity: 0; }' +
+  '.picture.running .zones { opacity: 1; animation: hc-glow 1.6s ease-in-out infinite alternate; }' +
+  '.picture.running .mwlight { opacity: 1; animation: hc-hum 2.4s ease-in-out infinite alternate; }' +
+  '.picture.running .food { animation: hc-orbit 4s linear infinite; } .picture.running .mark { animation: hc-mark 4s linear infinite; }' +
+  '.picture.running .waves path { animation: hc-zap 1.2s ease-in-out infinite; } .picture.running .waves path:nth-child(2) { animation-delay: .6s; }' +
+  '.picture.running .sway { animation: hc-sway 2.4s ease-in-out infinite; }' +
+  // The bowl sits off-centre on the turntable: it circles a flattened ellipse, a little smaller at the back.
+  '@keyframes hc-orbit { 0.0% { transform: translate(0.00px, -1.10px) scale(0.950); } 8.33% { transform: translate(1.75px, -0.95px) scale(0.957); } 16.67% { transform: translate(3.03px, -0.55px) scale(0.975); } 25.0% { transform: translate(3.50px, -0.00px) scale(1.000); } 33.33% { transform: translate(3.03px, 0.55px) scale(1.025); } 41.67% { transform: translate(1.75px, 0.95px) scale(1.043); } 50.0% { transform: translate(0.00px, 1.10px) scale(1.050); } 58.33% { transform: translate(-1.75px, 0.95px) scale(1.043); } 66.67% { transform: translate(-3.03px, 0.55px) scale(1.025); } 75.0% { transform: translate(-3.50px, 0.00px) scale(1.000); } 83.33% { transform: translate(-3.03px, -0.55px) scale(0.975); } 91.67% { transform: translate(-1.75px, -0.95px) scale(0.957); } 100.0% { transform: translate(-0.00px, -1.10px) scale(0.950); } }' +
+  '@keyframes hc-mark { 0.0% { transform: translate(0.00px, -2.60px); opacity: 0.80; } 8.33% { transform: translate(7.00px, -2.25px); opacity: 0.77; } 16.67% { transform: translate(12.12px, -1.30px); opacity: 0.69; } 25.0% { transform: translate(14.00px, -0.00px); opacity: 0.57; } 33.33% { transform: translate(12.12px, 1.30px); opacity: 0.46; } 41.67% { transform: translate(7.00px, 2.25px); opacity: 0.38; } 50.0% { transform: translate(0.00px, 2.60px); opacity: 0.35; } 58.33% { transform: translate(-7.00px, 2.25px); opacity: 0.38; } 66.67% { transform: translate(-12.12px, 1.30px); opacity: 0.46; } 75.0% { transform: translate(-14.00px, 0.00px); opacity: 0.57; } 83.33% { transform: translate(-12.12px, -1.30px); opacity: 0.69; } 91.67% { transform: translate(-7.00px, -2.25px); opacity: 0.77; } 100.0% { transform: translate(-0.00px, -2.60px); opacity: 0.80; } }' +
+  '@keyframes hc-hum { from { opacity: .9; } to { opacity: 1; } }' +
+  '@keyframes hc-zap { 0%, 100% { opacity: 0; } 50% { opacity: .55; } }' +
+  '@keyframes hc-sway { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }' +
+  '@media (prefers-reduced-motion: reduce) { .picture.running *, .pbadge, .pbadge *, .sparkles path { animation: none !important; } .sparkles path { opacity: 1; } .picture.running .floor { opacity: 1; } }';
 
 export class HomeConnectBaseCard extends HTMLElement {
   static get kind() { return 'dishwasher'; }
@@ -924,9 +1025,11 @@ export class HomeConnectBaseCard extends HTMLElement {
       // Idle, ready, delayed: the state is the pill's; written big again only when the pill keeps just its dot.
       big = `<div class="big pill-echo"><span class="state-big">${hcEsc(statusText)}</span></div>${timeLine ? `<div class="time" data-tick="time">${hcEsc(timeLine)}</div>` : ''}`;
     }
+    // Drawn as itself, or as the appliance asked for (`picture`).
+    var look = HC_ART[c.picture] ? c.picture : kind;
     var art = c.icon
       ? `<div class="badge"><ha-icon icon="${hcEsc(icon)}"></ha-icon></div>`
-      : ((door === 'open' && HC_ART_OPEN[kind]) || HC_ART[kind] || HC_ART.dishwasher);
+      : ((door === 'open' && HC_ART_OPEN[look]) || HC_ART[look] || HC_ART.dishwasher);
     var infoHtml = `<div class="info">${big}${chips.length ? `<div class="chips">${chips.join('')}</div>` : ''}</div>`;
     // Illustrated header: the appliance stands in the banner, the state and its chips fill the row under it.
     var heroHtml = this._illustrated ? `<div class="hero">${infoHtml}${powerBtn}</div>`
@@ -942,9 +1045,12 @@ export class HomeConnectBaseCard extends HTMLElement {
       if (cf.tone !== 'ok' && cf.tone) { pill = this._t(cf.tone === 'alert' ? 'cf_descale_now' : 'cf_descale_soon'); pillTone = cf.tone; }
     }
     // The banner always shows the appliance (a custom `icon` only replaces the classic layout's illustration).
-    var illus = (door === 'open' && HC_ART_OPEN[kind]) || HC_ART[kind] || HC_ART.dishwasher;
+    var illus = (door === 'open' && HC_ART_OPEN[look]) || HC_ART[look] || HC_ART.dishwasher;
     // The state is in the pill next to the title: the subtitle names the program (else the appliance).
-    var banner = () => this._banner({ name, sub, status: pill, tone: pillTone, icon: profile.icon, art: illus, state, kind });
+    var banner = () => this._banner({ name, sub, status: pill, tone: pillTone, icon: profile.icon, art: illus, state, kind: look });
+
+    // What the overview shows of the appliance.
+    this._view = { kind, look, name, state, status: pill, tone: pillTone, statusText, sub, program: progLabel, online, powerOn, running, progress, finish, startAt, icon: profile.icon, art: illus, chips };
 
     if (this._compact()) {
       this._rows = hcRows(HC_PX.miniBase + (this._error ? HC_PX.error : 0));
@@ -1602,20 +1708,28 @@ export class HomeConnectBaseCard extends HTMLElement {
   // state, the brand's logo or initial in a badge on it), the title and the subtitle on the left.
   _banner(o) {
     var c = this._config, night = hcIsNight(this._hass, c);
-    if (!this._uid) this._uid = ++hcUid;
-    var scene = HC_LAUNDRY.indexOf(o.kind) >= 0 ? 'laundry' : 'kitchen';
-    var art = String(o.art).replace(/(id="|url\(#)hc-/g, `$1hc${this._uid}-`);
-    var drop = HC_BANNER_DROP[o.kind] ? ` style="--hc-drop: ${HC_BANNER_DROP[o.kind]}px"` : '';
     var zoom = this._zoomButton();
     var room = roomTypeOf(c);
-    return `<div class="banner ${room ? 'in-room' : `sc-${scene}`}${night ? ' night' : ''}${zoom ? ' has-zoom' : ''}">` +
-      (room ? roomBackdrop(room, night, [416, 44, 52, 46])
-        : `<svg class="scene" viewBox="0 0 200 80" preserveAspectRatio="xMaxYMax meet" aria-hidden="true">${HC_SCENES[scene](night)}</svg>`) +
-      (room ? '' : '<div class="ground"></div>') +
+    return `<div class="banner ${room ? 'in-room' : `sc-${hcSceneOf(o.kind)}`}${night ? ' night' : ''}${zoom ? ' has-zoom' : ''}">` + this._place(o) +
       `<div class="htext"><div class="logo" aria-hidden="true"><ha-icon icon="${hcEsc(c.icon || o.icon)}"></ha-icon>${this._bannerBadge()}</div>` +
       `<div class="titles"><div class="trow"><div class="name">${hcEsc(o.name)}</div>${this._pill(o.status, o.tone)}</div><div class="sub" title="${hcEsc(o.sub)}">${hcEsc(o.sub)}</div></div></div>` +
-      `<div class="bart"${drop}>${hcPicture(art, o.state, true, this._lit, this._phase)}</div>` + zoom +
+      this._subject(o) + zoom +
     '</div>';
+  }
+
+  // The room behind the appliance, its floor included.
+  _place(o) {
+    var night = hcIsNight(this._hass, this._config), room = roomTypeOf(this._config);
+    return room ? roomBackdrop(room, night, [416, 44, 52, 46])
+      : `<svg class="scene" viewBox="0 0 200 80" preserveAspectRatio="xMaxYMax meet" aria-hidden="true">${HC_SCENES[hcSceneOf(o.kind)](night)}</svg><div class="ground"></div>`;
+  }
+
+  // The appliance on that floor.
+  _subject(o) {
+    if (!this._uid) this._uid = ++hcUid;
+    var art = String(o.art).replace(/(id="|url\(#)hc-/g, `$1hc${this._uid}-`);
+    var drop = HC_BANNER_DROP[o.kind] ? ` style="--hc-drop: ${HC_BANNER_DROP[o.kind]}px"` : '';
+    return `<div class="bart"${drop}>${hcPicture(art, o.state, true, this._lit, this._phase)}</div>`;
   }
 
   // The status pill: a dot and the state, in the header icon's colour; its text stays in its title when only the dot shows.
@@ -1664,7 +1778,8 @@ export class HomeConnectBaseCard extends HTMLElement {
       ':host::before { content: ""; display: grid; grid-template-columns: minmax(0, 300px); height: 0; }' +
       '.empty { display: flex; align-items: center; gap: 10px; color: var(--secondary-text-color); }' +
       // The body starts 8px under the header (the card gap is 10px between body blocks).
-      '.header { display: flex; align-items: center; gap: 10px; margin-bottom: -2px; }' +
+      // Unfolded in the overview, whose close button stands at the end of the header; alone there, the overview is its header.
+      '.header { display: var(--ov-head, flex); align-items: center; gap: 10px; margin-bottom: -2px; padding-right: var(--ov-close, 0px); }' +
       '.logo { position: relative; width: 40px; height: 40px; flex: none; border-radius: 50%; display: grid; place-items: center;' +
         ' color: var(--hc-icon); background: color-mix(in srgb, var(--hc-icon) 16%, transparent); }' +
       '.logo ha-icon { --mdc-icon-size: 24px; }' +
@@ -1698,105 +1813,8 @@ export class HomeConnectBaseCard extends HTMLElement {
       '.name { font-size: 16px; font-weight: 500; line-height: 1.25; color: var(--primary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }' +
       '.sub { font-size: 12px; color: var(--secondary-text-color); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }' +
       '.hero { display: flex; align-items: center; gap: 14px; }' +
-      '.picture { width: 72px; height: 84px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }' +
-      '.picture svg { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 3px 6px rgba(0,0,0,0.18)); }' +
-      '.picture .led { fill: var(--hc-color); }' +
-      '.picture { position: relative; }' +
-      '.pbadge { position: absolute; right: -4px; bottom: 2px; width: 30%; aspect-ratio: 1; min-width: 20px; border-radius: 50%; display: grid; place-items: center;' +
-        ' background: var(--hc-color); fill: #fff; box-shadow: 0 0 0 2px var(--card-background-color, #fff), 0 2px 6px rgba(0,0,0,0.25);' +
-        ' animation: hc-pop 0.35s cubic-bezier(.3,1.6,.6,1) both; }' +
-      '.pbadge svg { width: 72%; height: 72%; filter: none; overflow: visible; }' +
-      '.st-pause .pbadge { animation: hc-pop 0.35s cubic-bezier(.3,1.6,.6,1) both, hc-breathe 2s ease-in-out 0.4s infinite; }' +
-      '.pbadge .hand-h, .pbadge .hand-m { transform-box: view-box; transform-origin: 12px 12px; }' +
-      '.st-delayedstart .pbadge .hand-m { animation: hc-spin 3s linear infinite; }' +
-      '.st-delayedstart .pbadge .hand-h { animation: hc-spin 36s linear infinite; }' +
-      '.pbadge .check { stroke-dasharray: 20; stroke-dashoffset: 0; animation: hc-draw 0.5s ease-out 0.2s both; }' +
-      '.picture .sparkles { position: absolute; inset: 0; width: 100%; height: 100%; fill: var(--hc-color); pointer-events: none; filter: none; }' +
-      '.sparkles path { transform-box: fill-box; transform-origin: center; animation: hc-twinkle 1.8s ease-in-out infinite; }' +
-      '.sparkles path:nth-child(2) { animation-delay: 0.6s; } .sparkles path:nth-child(3) { animation-delay: 1.2s; }' +
-      '.st-pause svg:not(.sparkles):first-child, .st-delayedstart svg:first-child { opacity: 0.85; }' +
-      '@keyframes hc-pop { from { transform: scale(0); } to { transform: scale(1); } }' +
-      '@keyframes hc-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(0.88); } }' +
-      '@keyframes hc-draw { from { stroke-dashoffset: 20; } to { stroke-dashoffset: 0; } }' +
-      '@keyframes hc-twinkle { 0%, 100% { opacity: 0; transform: scale(0.4) rotate(0); } 50% { opacity: 1; transform: scale(1) rotate(45deg); } }' +
-      '.picture .floor { opacity: 0; transition: opacity 0.6s; } .picture .floor-c { stop-color: var(--hc-color); }' +
-      '.picture.running .floor { opacity: 1; }' +
-      '.picture .drum, .picture .wave { transform-box: view-box; }' +
-      '.picture .drum { transform-origin: 40px 55px; }' +
-      '.picture .shake, .picture .steam path, .picture .drops, .picture .bubbles { transform-box: view-box; }' +
-      '.picture .shake { transform-origin: 40px 92px; }' +
-      '.picture .steam path, .picture .drops, .picture .bubbles { opacity: 0; }' +
-      '.picture .bubbles { fill: #fff; }' +
-      '.picture.running .drum { animation: hc-spin 1.2s linear infinite; }' +
-      '.picture.running .wave { animation: hc-wave 0.8s ease-in-out infinite alternate; }' +
-      '.picture.running .shake { animation: hc-shake 0.3s ease-in-out infinite; }' +
-      '.picture.running .bubbles { animation: hc-rise 1.6s ease-in infinite; }' +
-      '.picture.running .led { animation: hc-blink 1.6s ease-in-out infinite; }' +
-      '.picture.running .floor { animation: hc-glow 2.2s ease-in-out infinite alternate; }' +
-      '.picture.running .steam path { animation: hc-steam 2.4s ease-out infinite; }' +
-      '.picture.running .steam path:nth-child(2) { animation-delay: 0.8s; }' +
-      '.picture.running .steam path:nth-child(3) { animation-delay: 1.6s; }' +
-      '.picture.running .drops { animation: hc-spray 1.1s ease-in-out infinite; }' +
-      // The step of the program (hcPhaseArt). A dishwasher washes in spray and steam, rinses in a quick cold spray, dries
-      // in warm air; a washer rinses in still water, spins fast and shaking; a washer-dryer dries without its laundry
-      // racing, its warm air only then.
-      '.picture .warm path { opacity: 0; transform-box: view-box; }' +
-      '.picture.running.ph-rinse .steam path, .picture.running.ph-dry .drops { animation: none; }' +
-      '.picture.running.ph-rinse .drops { animation-duration: .55s; }' +
-      '.picture.running.ph-dry .warm path { animation: hc-steam 1.8s ease-out infinite; }' +
-      '.picture.running.ph-dry .warm path:nth-child(2) { animation-delay: .6s; } .picture.running.ph-dry .warm path:nth-child(3) { animation-delay: 1.2s; }' +
-      '.picture.running.ph-rinse .drum, .picture.running.ph-dry .drum { animation-duration: 2.4s; }' +
-      '.picture.running.ph-rinse .bubbles, .picture.running.ph-spin .bubbles, .picture.running.ph-dry .bubbles { animation: none; }' +
-      '.picture.running.ph-spin .drum { animation-duration: .4s; } .picture.running.ph-spin .shake { animation-duration: .15s; }' +
-      '.picture.running.ph-spin .wave, .picture.running.ph-dry .wave { opacity: 0; }' +
-      '@keyframes hc-spin { to { transform: rotate(360deg); } }' +
-      '@keyframes hc-wave { from { transform: translateX(-6px); } to { transform: translateX(6px); } }' +
-      '@keyframes hc-shake { 0%, 100% { transform: translateX(0) rotate(0); } 25% { transform: translateX(-0.6px) rotate(-0.5deg); } 75% { transform: translateX(0.6px) rotate(0.5deg); } }' +
-      '@keyframes hc-rise { 0% { opacity: 0; transform: translateY(4px); } 30% { opacity: 0.8; } 100% { opacity: 0; transform: translateY(-14px); } }' +
-      '@keyframes hc-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }' +
-      '@keyframes hc-glow { from { opacity: 0.45; } to { opacity: 1; } }' +
-      '@keyframes hc-steam { 0% { opacity: 0; transform: translateY(2px); } 30% { opacity: 0.7; } 100% { opacity: 0; transform: translateY(-10px); } }' +
-      '@keyframes hc-spray { 0%, 100% { opacity: 0; transform: translateY(6px); } 40% { opacity: 0.85; } 70% { opacity: 0.5; transform: translateY(-4px); } }' +
-      // New appliances: tumbling laundry, heat, oven glow and fan, coffee pour, hood air and light, frost and cold air,
-      // glowing hob zones, microwave light and plate, the Styler's swaying shirt.
-      '.picture .tumble, .picture .heat, .picture .fan, .picture .air, .picture .pour, .picture .frost path, .picture .cold, .picture .smoke { transform-box: view-box; }' +
-      '.picture .tumble { transform-origin: 40px 55px; } .picture .fan { transform-origin: 40px 54px; transform-box: view-box; }' +
-      '.picture .heat path, .picture .air path, .picture .cold, .picture .pour, .picture .smoke { opacity: 0; }' +
-      '.picture .ovglow { opacity: .15; transition: opacity .6s; } .picture .beam { opacity: 0; transition: opacity .6s; }' +
-      '.picture .frost path { opacity: .35; transform-box: fill-box; transform-origin: center; } .picture .cupfill { transform-box: fill-box; transform-origin: bottom; transform: scaleY(.4); }' +
-      '.picture.running .tumble { animation: hc-tumble 2.4s cubic-bezier(.45,0,.55,1) infinite; }' +
-      '.picture.running .heat path { animation: hc-steam 1.8s ease-out infinite; }' +
-      '.picture.running .heat path:nth-child(2) { animation-delay: .6s; } .picture.running .heat path:nth-child(3) { animation-delay: 1.2s; }' +
-      '.picture.running.ph-wash .heat path, .picture.running.ph-rinse .heat path, .picture.running.ph-spin .heat path { animation: none; }' +
-      '.picture.running .ovglow { animation: hc-glow 1.8s ease-in-out infinite alternate; opacity: 1; }' +
-      '.picture.running .fan { animation: hc-spin 1.4s linear infinite; }' +
-      '.picture.running .pour { animation: hc-pour 1.2s ease-in-out infinite; } .picture.running .cupfill { animation: hc-fill 4s ease-in-out infinite; }' +
-      '.picture.running .air path { animation: hc-rise 1.4s ease-in infinite; }' +
-      '.picture.running .air path:nth-child(2) { animation-delay: .45s; } .picture.running .air path:nth-child(3) { animation-delay: .9s; }' +
-      '.picture.running .smoke { animation: hc-rise 1.6s ease-in infinite; }' +
-      '.picture.running .beam { opacity: 1; animation: hc-glow 2.2s ease-in-out infinite alternate; }' +
-      '.picture.running .frost path { animation: hc-twinkle 2s ease-in-out infinite; }' +
-      '.picture.running .frost path:nth-child(2) { animation-delay: .7s; } .picture.running .frost path:nth-child(3) { animation-delay: 1.4s; }' +
-      '.picture.running .cold { animation: hc-wave 1.6s ease-in-out infinite alternate, hc-glow 1.6s ease-in-out infinite alternate; opacity: .8; }' +
-      '@keyframes hc-tumble { 0% { transform: rotate(0); } 45% { transform: rotate(200deg); } 55% { transform: rotate(180deg); } 100% { transform: rotate(360deg); } }' +
-      '@keyframes hc-pour { 0%, 100% { opacity: 0; } 20%, 80% { opacity: 1; } }' +
-      '@keyframes hc-fill { 0% { transform: scaleY(.4); } 70%, 100% { transform: scaleY(3.4); } }' +
-      '.picture .zones { opacity: 0; transition: opacity .6s; } .picture .mwlight { opacity: 0; transition: opacity .6s; }' +
-      '.picture .food, .picture .mark, .picture .sway { transform-box: view-box; } .picture .food, .picture .mark { transform-origin: 32px 58px; } .picture .sway { transform-origin: 40px 16px; }' +
-      '.picture .waves path { opacity: 0; }' +
-      '.picture.running .zones { opacity: 1; animation: hc-glow 1.6s ease-in-out infinite alternate; }' +
-      '.picture.running .mwlight { opacity: 1; animation: hc-hum 2.4s ease-in-out infinite alternate; }' +
-      '.picture.running .food { animation: hc-orbit 4s linear infinite; } .picture.running .mark { animation: hc-mark 4s linear infinite; }' +
-      '.picture.running .waves path { animation: hc-zap 1.2s ease-in-out infinite; } .picture.running .waves path:nth-child(2) { animation-delay: .6s; }' +
-      '.picture.running .sway { animation: hc-sway 2.4s ease-in-out infinite; }' +
-      // The bowl sits off-centre on the turntable: it circles a flattened ellipse, a little smaller at the back.
-      '@keyframes hc-orbit { 0.0% { transform: translate(0.00px, -1.10px) scale(0.950); } 8.33% { transform: translate(1.75px, -0.95px) scale(0.957); } 16.67% { transform: translate(3.03px, -0.55px) scale(0.975); } 25.0% { transform: translate(3.50px, -0.00px) scale(1.000); } 33.33% { transform: translate(3.03px, 0.55px) scale(1.025); } 41.67% { transform: translate(1.75px, 0.95px) scale(1.043); } 50.0% { transform: translate(0.00px, 1.10px) scale(1.050); } 58.33% { transform: translate(-1.75px, 0.95px) scale(1.043); } 66.67% { transform: translate(-3.03px, 0.55px) scale(1.025); } 75.0% { transform: translate(-3.50px, 0.00px) scale(1.000); } 83.33% { transform: translate(-3.03px, -0.55px) scale(0.975); } 91.67% { transform: translate(-1.75px, -0.95px) scale(0.957); } 100.0% { transform: translate(-0.00px, -1.10px) scale(0.950); } }' +
-      '@keyframes hc-mark { 0.0% { transform: translate(0.00px, -2.60px); opacity: 0.80; } 8.33% { transform: translate(7.00px, -2.25px); opacity: 0.77; } 16.67% { transform: translate(12.12px, -1.30px); opacity: 0.69; } 25.0% { transform: translate(14.00px, -0.00px); opacity: 0.57; } 33.33% { transform: translate(12.12px, 1.30px); opacity: 0.46; } 41.67% { transform: translate(7.00px, 2.25px); opacity: 0.38; } 50.0% { transform: translate(0.00px, 2.60px); opacity: 0.35; } 58.33% { transform: translate(-7.00px, 2.25px); opacity: 0.38; } 66.67% { transform: translate(-12.12px, 1.30px); opacity: 0.46; } 75.0% { transform: translate(-14.00px, 0.00px); opacity: 0.57; } 83.33% { transform: translate(-12.12px, -1.30px); opacity: 0.69; } 91.67% { transform: translate(-7.00px, -2.25px); opacity: 0.77; } 100.0% { transform: translate(-0.00px, -2.60px); opacity: 0.80; } }' +
-      '@keyframes hc-hum { from { opacity: .9; } to { opacity: 1; } }' +
-      '@keyframes hc-zap { 0%, 100% { opacity: 0; } 50% { opacity: .55; } }' +
-      '@keyframes hc-sway { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }' +
+      HC_PICTURE_STYLE +
       ':host([paused]) * { animation-play-state: paused !important; }' +
-      '@media (prefers-reduced-motion: reduce) { .picture.running *, .pbadge, .pbadge *, .sparkles path { animation: none !important; } .sparkles path { opacity: 1; } .picture.running .floor { opacity: 1; } }' +
       '.badge { width: 56px; height: 56px; border-radius: 50%; display: flex; align-items: center; justify-content: center;' +
         ' background: color-mix(in srgb, var(--hc-color) 15%, transparent); color: var(--hc-color); }' +
       '.badge ha-icon { --mdc-icon-size: 32px; }' +

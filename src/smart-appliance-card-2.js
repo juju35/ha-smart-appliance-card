@@ -5,6 +5,7 @@ import { HC_BRANDS, HC_COLD, HC_KINDS, HC_OVERRIDABLE, HC_PLATFORMS, HC_ROLES } 
 import { HomeConnectDishwasherCard, HomeConnectWasherCard, SmartApplianceCard } from "./shadow-dom-patching.js";
 import { HomeConnectDishwasherMiniCard, HomeConnectWasherMiniCard, SmartApplianceMiniCard } from "./mini-cards.js";
 import { ROOM_TYPES } from "./room-scene.js";
+import { ApplianceOverviewCard, ApplianceOverviewCardEditor } from "./overview-card.js";
 
 export var HC_EDITOR_DEFAULTS = { illustration: true, illustration_theme: 'auto', room_type: 'default', show_title: true, show_subtitle: true, show_program: true, show_controls: true, show_options: true, show_alerts: true, show_power: true, show_energy: true, show_water: true, show_settings: true, zoom: true };
 
@@ -154,12 +155,18 @@ if (!customElements.get('smart-appliance-card-editor')) {
   pickerDefine('smart-appliance-card-editor', HomeConnectCardEditor);
 }
 
+if (!customElements.get('smart-appliance-overview-card-editor')) {
+  pickerDefine('smart-appliance-overview-card-editor', ApplianceOverviewCardEditor);
+}
+
 window.customCards = window.customCards || [];
 export var HC_DOCS = 'https://github.com/juju35/ha-smart-appliance-card';
 [
   ['smart-appliance-card', SmartApplianceCard, 'Smart Appliance Card',
     'Animated card for washers, dryers, dishwashers, ovens, coffee machines, hoods, fridges… (Home Connect, Miele, SmartThings, LG ThinQ, Whirlpool, Matter)'],
   ['smart-appliance-mini-card', SmartApplianceMiniCard, 'Smart Appliance Mini Card', 'Compact appliance card that unfolds into the full card'],
+  ['smart-appliance-overview-card', ApplianceOverviewCard, 'Smart Appliance Overview',
+    'The appliances of a room or of the home, one animated tile each: what runs and when it ends, what is done, unfolded into their full card'],
 ].forEach(([type, cls, name, description]) => {
   if (customElements.get(type)) return;
   pickerDefine(type, cls);

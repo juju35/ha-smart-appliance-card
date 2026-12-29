@@ -27,6 +27,7 @@ export var HC_SCENES = {
     '<g class="hc-swing r" style="transform-origin:60px 6px"><path d="M56 6 l-3 10 h8 l-1 -10" fill="#e5484d"/></g>',
 };
 export var HC_LAUNDRY = ['washer', 'dryer', 'washer_dryer', 'styler'];
+export var hcSceneOf = (kind) => (HC_LAUNDRY.indexOf(kind) >= 0 ? 'laundry' : 'kitchen');
 // Appliances that stand on a counter or hang on the wall rather than on the floor: lowered (in px of the 72 px
 // picture) so that they rest on the strip.
 export var HC_BANNER_DROP = { microwave: 15 };
