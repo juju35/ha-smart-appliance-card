@@ -183,6 +183,26 @@ The mini card shows the appliance, its state, the program, the progress and fini
 
 Use either `device_id` (what the visual editor writes) or `entity` (any entity of the appliance, YAML only). With neither, the card uses the first supported appliance it finds (of the `kind` given, if any).
 
+### Smart Appliance Overview
+
+`custom:smart-appliance-overview-card` — The appliances of `entities` (any entity of each one), else of `area`, else of the whole home, one animated tile each.
+
+- **On a tile**: an appliance at work takes the whole row, with its program, the time left and its progress; the others are small, with what they do, their temperatures or what they need (salt, a full tray, a door left open), in amber. Pause, resume, start (on a second tap) and power on where the appliance takes them; a tap on the rest unfolds the **full card** under the header, folded back by its cross, Escape, a second tap or a click elsewhere; a long press opens the device's dialog
+- **Illustrated header**, like the other cards': the appliance that asks for something, else the one that runs, in its kitchen or its laundry room, how many run or are done, and how many need something; `illustration: false` for the plain header
+- **Finished** appliances come first, with the time since then while nobody has opened the door
+- **A single device** gets a header of its own, with its buttons, rather than a list of one
+- **Its visual editor** lists the devices: drag them in the order you want (or move them with ↑ and ↓), tap a picture to choose another one, hide one with its eye
+
+| Overview | Unfolded |
+|---|---|
+| <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/screenshots/overview-tiles.png" alt="The overview" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/screenshots/overview-open.png" alt="A device unfolded" width="400"> |
+| <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/screenshots/overview-tiles-dark.png" alt="The overview, dark theme" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/screenshots/overview-open-dark.png" alt="A device unfolded, dark theme" width="400"> |
+
+| `illustration: false` | A single device |
+|---|---|
+| <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/screenshots/overview-plain.png" alt="The overview without its picture" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/screenshots/overview-single.png" alt="A single device" width="400"> |
+| <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/screenshots/overview-plain-dark.png" alt="The overview without its picture, dark theme" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-smart-appliance-card/main/screenshots/overview-single-dark.png" alt="A single device, dark theme" width="400"> |
+
 ### Full options
 
 ```yaml
@@ -219,6 +239,7 @@ entities:
 | `show_title` | both | `true` | Show the title in the header (e.g. `false` under a section heading of your own) |
 | `show_subtitle` | both | `true` | Show the subtitle under the title |
 | `kind` | both | Auto | Appliance type when it can't be detected: `dishwasher`, `washer`, `dryer`, `washer_dryer`, `oven`, `microwave`, `hob`, `coffee_maker`, `hood`, `fridge`, `freezer`, `wine_cooler`, `styler` |
+| `picture` | string | – | The drawing of another type of appliance (the values of `kind`), whatever the appliance is |
 | `brand` | both | Auto | Brand for the badge and button colour when the integration doesn't give it: `bosch`, `siemens`, `neff`, `gaggenau`, `constructa`, `miele`, `samsung`, `lg`, `whirlpool`, `maytag`, `kitchenaid`, `consul`, `liebherr` |
 | `icon` | both | Appliance icon | The header's round icon; with `illustration: false`, it also replaces the appliance illustration |
 | `illustration` | both | `true` | Illustrated header (both cards): the appliance in its room (laundry room or kitchen) on a tiled floor, its icon tinted by the state and the brand's logo on it. `false` keeps the classic header |
@@ -360,6 +381,35 @@ descale_every: 250
 ### Legacy card types
 
 `home-connect-dishwasher-card`, `home-connect-washer-card`, `home-connect-dishwasher-mini-card` and `home-connect-washer-mini-card` are kept so that existing dashboards keep working. They are the same card with the appliance type fixed; new dashboards should use `smart-appliance-card`.
+
+### Smart Appliance Overview options
+
+```yaml
+type: custom:smart-appliance-overview-card
+area: kitchen
+
+# The appliances of a list, in its order: any of their entities
+type: custom:smart-appliance-overview-card
+title: Appliances
+entities:
+  - sensor.dishwasher_operation_state
+  - entity: sensor.oven_operation_state
+    name: Oven
+    picture: microwave
+```
+
+| Option | Type | Default | Description |
+|---|---|---|---|
+| `area` | string | the whole home | The room whose devices are shown |
+| `entities` | list | the ones found | The devices shown, in this order. An item is an entity id, or an object with `entity` and its options, which its unfolded card then has too: `name`, `hidden: true` (kept in the list, not shown), `picture` (the drawing of another type of appliance), `kind`, `brand`, `entities` (its entity overrides), `show_controls`… |
+| `exclude` | list | | Devices left out of the ones found (YAML only) |
+| `title` | string | the room's name | Card title |
+| `sort` | string | `state`, or `config` with `entities` | `state` (what asks for something, is done or runs first), `config` (the order of the list) or `name` |
+| `columns` | number | `2` | Tiles in a row, 1 to 4; one on a very narrow card |
+| `illustration` | boolean | `true` | The illustrated header (`false`: the plain header) |
+| `illustration_theme` | string | `auto` | `auto` (night with a dark theme), `day` or `night` |
+| `room_type` | string | `default` | The room of the header, as on the other cards |
+| `language` | string | Home Assistant's | The card's language |
 
 ## Screenshots
 

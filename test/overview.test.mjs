@@ -1,0 +1,168 @@
+// The overview in a real page: which devices and in which order, its header, its buttons, the unfolded card, no redraw
+// for nothing, a single device, and the editor. Needs Chromium (`npx playwright install chromium`).
+import assert from "node:assert/strict";
+import { after, test } from "node:test";
+import { source } from "./source.mjs";
+
+let browser = null;
+try {
+  const { chromium } = await import("playwright");
+  browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
+} catch {}
+after(() => browser?.close());
+
+const TAG = "smart-appliance-overview-card";
+const state = (id, value, name, attributes = {}, min = 60) => {
+  const at = new Date(Date.now() - min * 60000).toISOString();
+  return [id, { entity_id: id, state: value, attributes: { friendly_name: name, ...attributes }, last_changed: at, last_updated: at }];
+};
+const PROGRAMS = { options: ["dishcare_dishwasher_program_eco_50"] };
+const STATES = [
+  state("sensor.dish_state", "run", "Dishwasher State"),
+  state("sensor.dish_progress", "40", "Dishwasher Progress", { unit_of_measurement: "%" }),
+  state("sensor.dish_end", new Date(Date.now() + 48 * 60000).toISOString(), "Dishwasher End", { device_class: "timestamp" }),
+  state("select.dish_program", "dishcare_dishwasher_program_eco_50", "Dishwasher Program", PROGRAMS),
+  state("button.dish_pause", "unknown", "Dishwasher Pause"),
+  state("sensor.wash_state", "ready", "Washer State"),
+  state("select.wash_program", "laundry_care_washer_program_cotton", "Washer Program", { options: ["laundry_care_washer_program_cotton"] }),
+  state("select.wash_active", "unknown", "Washer Active program", { options: ["laundry_care_washer_program_cotton"] }),
+  state("sensor.oven_state", "inactive", "Oven State"),
+  state("select.oven_program", "cooking_oven_program_heating_mode_hot_air", "Oven Program", { options: ["cooking_oven_program_heating_mode_hot_air"] }),
+  state("switch.oven_power", "off", "Oven Power"),
+];
+const ENTITIES = {
+  "sensor.dish_state": ["living", "dish", "operation_state"], "sensor.dish_progress": ["living", "dish", "program_progress"], "sensor.dish_end": ["living", "dish", "program_finish_time"],
+  "select.dish_program": ["living", "dish", "selected_program"], "button.dish_pause": ["living", "dish", "pause_program"],
+  "sensor.wash_state": ["hall", "wash", "operation_state"], "select.wash_program": ["hall", "wash", "selected_program"], "select.wash_active": ["hall", "wash", "active_program"],
+  "sensor.oven_state": ["hall", "oven", "operation_state"], "select.oven_program": ["hall", "oven", "selected_program"], "switch.oven_power": ["hall", "oven", "power"],
+};
+const home = () => ({
+  states: Object.fromEntries(STATES),
+  entities: Object.fromEntries(Object.entries(ENTITIES).map(([id, [area, device, key]]) => [id, { entity_id: id, area_id: area, device_id: device ?? id, platform: "home_connect", translation_key: key ?? null }])),
+  devices: { dish: { id: "dish", name: "Dishwasher" }, wash: { id: "wash", name: "Washer" }, oven: { id: "oven", name: "Oven" } },
+  areas: { living: { area_id: "living", name: "Living room" }, hall: { area_id: "hall", name: "Hall" } },
+  language: "en",
+  locale: { language: "en" },
+  themes: { darkMode: false },
+  config: { unit_system: { temperature: "°C" } },
+});
+
+const live = (name, tag, config, run) =>
+  test(name, { skip: !browser && "no Chromium" }, async () => {
+    const page = await browser.newPage({ viewport: { width: 1000, height: 1600 } });
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.setContent('<div id="root" style="width: 440px"></div>');
+    await page.evaluate(() => customElements.define("ha-card", class extends HTMLElement {
+      constructor() {
+        super();
+        this.attachShadow({ mode: "open" }).innerHTML = "<style>:host { display: block }</style><slot></slot>";
+      }
+    }));
+    await page.addScriptTag({ content: source });
+    await page.evaluate(([t, c, hass]) => {
+      Object.assign(window, { calls: [], sent: [] });
+      Object.assign(hass, { callService: async (...a) => void window.calls.push(a), callWS: async () => ({}), callApi: async () => [] });
+      const el = document.createElement(t);
+      window.el = el;
+      el.addEventListener("config-changed", (ev) => window.sent.push(ev.detail.config));
+      el.setConfig({ type: `custom:${t}`, ...c });
+      document.querySelector("#root").append(el);
+      el.hass = hass;
+    }, [tag, config, home()]);
+    try {
+      await run(page);
+      assert.deepEqual(errors, []);
+    } finally {
+      await page.close();
+    }
+  });
+const ids = (page) => page.evaluate(() => window.el._items.map((x) => x.id));
+const calls = (page) => page.evaluate(() => window.calls.splice(0));
+
+live("the devices found, what is active first, an illustrated header unless told otherwise", TAG, {}, async (page) => {
+  assert.deepEqual(await ids(page), ["sensor.dish_state", "sensor.wash_state", "sensor.oven_state"]);
+  assert.equal(await page.locator(".banner").count(), 1);
+  assert.equal(await page.locator(".tile").count(), 3);
+  assert.equal(await page.locator(".pill").first().innerText(), "1 running");
+});
+
+live("the order of the list, names of their own, hidden and unknown ones left out", TAG, { illustration: false, entities: [{ entity: "sensor.oven_state", name: "Mine <b>", picture: "oven" }, "sensor.nowhere", { entity: "sensor.wash_state", hidden: true }, "sensor.dish_state"] }, async (page) => {
+  assert.deepEqual(await ids(page), ["sensor.oven_state", "sensor.dish_state"]);
+  assert.equal(await page.locator(".banner").count(), 0);
+  assert.equal(await page.locator(".txt b").first().innerText(), "Mine <b>");
+});
+
+live("its buttons act without unfolding anything", TAG, { illustration: false }, async (page) => {
+  const button = (id, act) => page.locator(`.tile[data-id="${id}"] [data-act="${act}"]`);
+  await button("sensor.dish_state", "pause").click();
+  assert.deepEqual((await calls(page)).map((c) => c.slice(0, 3)), [["button", "press", { entity_id: "button.dish_pause" }]]);
+  await button("sensor.oven_state", "power").click();
+  assert.deepEqual((await calls(page)).map((c) => c.slice(0, 3)), [["switch", "turn_on", { entity_id: "switch.oven_power" }]]);
+  // Starting takes two taps.
+  await button("sensor.wash_state", "start").click();
+  assert.deepEqual(await calls(page), []);
+  await button("sensor.wash_state", "start").click();
+  assert.deepEqual((await calls(page)).map((c) => c.slice(0, 3)), [["select", "select_option", { entity_id: "select.wash_active", option: "laundry_care_washer_program_cotton" }]]);
+  assert.match(await page.locator('.tile[data-id="sensor.dish_state"]').innerText(), /48 min left/);
+  assert.equal(await page.locator(".ovpanel").count(), 0);
+});
+
+live("a tap unfolds the full card, kept through the updates; the cross, Escape or a click elsewhere folds it back", TAG, {}, async (page) => {
+  const hit = page.locator(".tile .hit").nth(1);
+  await hit.click();
+  const kept = await page.evaluate(() => {
+    const card = window.el.shadowRoot.querySelector(".ovpanel > *");
+    window.el.hass = { ...window.el.hass };
+    return card === window.el.shadowRoot.querySelector(".ovpanel > *") && card.localName;
+  });
+  assert.equal(kept, "smart-appliance-card");
+  await page.locator(".ovclose").click();
+  assert.equal(await page.locator(".ovpanel").count(), 0);
+  await hit.press("Enter");
+  assert.equal(await page.locator(".ovpanel").count(), 1);
+  await page.keyboard.press("Escape");
+  assert.equal(await page.locator(".ovpanel").count(), 0);
+  await hit.click();
+  await page.mouse.click(900, 1500);
+  assert.equal(await page.locator(".ovpanel").count(), 0);
+});
+
+live("nothing is drawn again when nothing shown has changed", TAG, {}, async (page) => {
+  const drawn = await page.evaluate(() => {
+    let n = 0;
+    const draw = window.el._draw;
+    window.el._draw = (...a) => {
+      n++;
+      return draw.apply(window.el, a);
+    };
+    for (let i = 0; i < 5; i++) window.el.hass = { ...window.el.hass };
+    return n;
+  });
+  assert.equal(drawn, 0);
+});
+
+live("a single device is the card itself, unfolded under its own header", TAG, { entities: ["sensor.oven_state"] }, async (page) => {
+  assert.equal(await page.locator(".tile").count(), 0);
+  assert.equal(await page.locator(".title").first().innerText(), "Oven");
+  await page.locator(".hit").click({ position: { x: 20, y: 20 } });
+  assert.equal(await page.locator(".ovpanel").count(), 1);
+});
+
+live("none: says so", TAG, { area: "nowhere" }, async (page) => {
+  assert.equal(await page.locator(".none").innerText(), "No appliance found");
+});
+
+live("the editor: another picture, the order, hidden, then automatic again", `${TAG}-editor`, {}, async (page) => {
+  const last = () => page.evaluate(() => window.sent.at(-1).entities);
+  assert.equal(await page.locator(".txt b").first().innerText(), "Dishwasher");
+  await page.locator('[data-act="pick"]').first().click();
+  await page.locator('[data-value="microwave"]').first().click();
+  assert.deepEqual((await last())[0], { entity: ["sensor.dish_state", "sensor.wash_state", "sensor.oven_state"][0], picture: "microwave" });
+  await page.locator(".grip").first().press("ArrowDown");
+  assert.equal((await last())[1].entity, ["sensor.dish_state", "sensor.wash_state", "sensor.oven_state"][0]);
+  await page.locator('[data-act="eye"]').first().click();
+  assert.equal((await last())[0].hidden, true);
+  await page.locator(".reset").click();
+  assert.equal(await last(), undefined);
+});

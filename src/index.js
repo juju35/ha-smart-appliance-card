@@ -11,4 +11,7 @@ import "./illustrated-header.js";
 import "./base-card.js";
 import "./shadow-dom-patching.js";
 import "./mini-cards.js";
+import "./overview-base.js";
+import "./overview-editor.js";
+import "./overview-card.js";
 import "./smart-appliance-card-2.js";

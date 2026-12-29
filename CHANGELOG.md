@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.26.0 - 2026-12-29
+
+### Features
+- **Smart Appliance Overview** (`custom:smart-appliance-overview-card`): the appliances of a room (`area`), of a list (`entities`) or of the whole home, one animated tile each. What runs takes the whole row, with its program, the time left and its progress; what is done or needs something (salt, a full tray, an open door) is written on the tile. A tap on a tile unfolds the full card under the header.
+- Its header is illustrated like the other cards' (`illustration: false` for the plain one), with how many appliances run or are done and how many need something.
+- A room with a **single appliance** gets that appliance's own header, with its button and its progress, rather than a list of one.
+- Its visual editor lists the appliances: drag them in the order you want, tap a picture to choose another one, hide one with its eye.
+- New option `picture`, on the full and the mini card too: the drawing of another type of appliance.
+
 ## 2.25.0 - 2026-12-28
 
 ### Features
