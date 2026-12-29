@@ -100,8 +100,10 @@ live("its buttons act without unfolding anything", TAG, { illustration: false },
   await button("sensor.oven_state", "power").click();
   assert.deepEqual((await calls(page)).map((c) => c.slice(0, 3)), [["switch", "turn_on", { entity_id: "switch.oven_power" }]]);
   // Starting takes two taps.
-  await button("sensor.wash_state", "start").click();
+  await button("sensor.wash_state", "start").dblclick();
   assert.deepEqual(await calls(page), []);
+  // The second click of a double click is not a second tap.
+  await page.waitForTimeout(450);
   await button("sensor.wash_state", "start").click();
   assert.deepEqual((await calls(page)).map((c) => c.slice(0, 3)), [["select", "select_option", { entity_id: "select.wash_active", option: "laundry_care_washer_program_cotton" }]]);
   assert.match(await page.locator('.tile[data-id="sensor.dish_state"]').innerText(), /48 min left/);
@@ -165,4 +167,70 @@ live("the editor: another picture, the order, hidden, then automatic again", `${
   assert.equal((await last())[0].hidden, true);
   await page.locator(".reset").click();
   assert.equal(await last(), undefined);
+});
+
+live("a tile near the end of the page unfolds under its row: the page never goes up, nor when it is folded back", TAG, {}, async (page) => {
+  await page.setViewportSize({ width: 1000, height: 420 });
+  await page.evaluate(() => {
+    // As in Safari, nothing keeps in place what is on screen.
+    document.documentElement.style.overflowAnchor = "none";
+    for (const where of ["afterbegin", "beforeend"]) document.body.insertAdjacentHTML(where, '<div style="height: 900px"></div>');
+  });
+  const id = await page.locator(".tile").last().getAttribute("data-id");
+  const tile = page.locator(`.tile[data-id="${id}"]`);
+  const at = () => page.evaluate((id) => {
+    const root = window.el.shadowRoot;
+    const of = (n) => n?.getBoundingClientRect();
+    return { y: Math.round(window.scrollY), tile: of(root.querySelector(`.tile[data-id="${id}"]`)).bottom, panel: of(root.querySelector(".ovpanel"))?.top };
+  }, id);
+  await page.evaluate((id) => {
+    const box = window.el.shadowRoot.querySelector(`.tile[data-id="${id}"]`).getBoundingClientRect();
+    window.scrollTo(0, window.scrollY + box.bottom - 300);
+  }, id);
+  const before = await at();
+  await tile.locator(".hit").click({ position: { x: 90, y: 6 } });
+  await page.waitForTimeout(700);
+  const open = await at();
+  assert.ok(open.y >= before.y, `${before.y} -> ${open.y}`);
+  assert.ok(open.panel >= open.tile && open.panel - open.tile < 40, JSON.stringify(open));
+  await tile.locator(".hit").click({ position: { x: 90, y: 6 } });
+  await page.waitForTimeout(100);
+  const folded = await at();
+  assert.equal(folded.panel, undefined);
+  assert.equal(folded.y, open.y);
+  assert.ok(Math.abs(folded.tile - open.tile) < 1);
+});
+
+live("a device that changes keeps its place under the finger, then takes its own", TAG, {}, async (page) => {
+  const places = await page.evaluate(() => {
+    const order = () => window.el._items.map((x) => x.id).join();
+    const change = (patch) => {
+      const { hass } = window.el;
+      window.el.hass = { ...hass, states: { ...hass.states, "sensor.oven_state": { ...hass.states["sensor.oven_state"], ...patch } } };
+    };
+    const before = order();
+    window.el.shadowRoot.querySelector("ha-card").dispatchEvent(new Event("pointermove", { bubbles: true, composed: true }));
+    change({ state: "run" });
+    const held = order();
+    window.el._settled = 0;
+    window.el.hass = { ...window.el.hass };
+    return { before, held, after: order() };
+  });
+  assert.equal(places.held, places.before);
+  assert.notEqual(places.after, places.before);
+});
+
+live("the editor configures the card it draws with once, not at each update", `${TAG}-editor`, {}, async (page) => {
+  const times = await page.evaluate(() => {
+    let n = 0;
+    const probe = window.el._card;
+    const set = probe.setConfig;
+    probe.setConfig = (...a) => {
+      n++;
+      return set.apply(probe, a);
+    };
+    for (let i = 0; i < 5; i++) window.el.hass = { ...window.el._hass };
+    return n;
+  });
+  assert.equal(times, 0);
 });

@@ -187,7 +187,7 @@ Use either `device_id` (what the visual editor writes) or `entity` (any entity o
 
 `custom:smart-appliance-overview-card` — The appliances of `entities` (any entity of each one), else of `area`, else of the whole home, one animated tile each.
 
-- **On a tile**: an appliance at work takes the whole row, with its program, the time left and its progress; the others are small, with what they do, their temperatures or what they need (salt, a full tray, a door left open), in amber. Pause, resume, start (on a second tap) and power on where the appliance takes them; a tap on the rest unfolds the **full card** under the header, folded back by its cross, Escape, a second tap or a click elsewhere; a long press opens the device's dialog
+- **On a tile**: an appliance at work takes the whole row, with its program, the time left and its progress; the others are small, with what they do, their temperatures or what they need (salt, a full tray, a door left open), in amber. Pause, resume, start (on a second tap) and power on where the appliance takes them; a tap on the rest unfolds the **full card** under its row, folded back by its cross, Escape, a second tap or a click elsewhere; a long press opens the device's dialog
 - **Illustrated header**, like the other cards': the appliance that asks for something, else the one that runs, in its kitchen or its laundry room, how many run or are done, and how many need something; `illustration: false` for the plain header
 - **Finished** appliances come first, with the time since then while nobody has opened the door
 - **A single device** gets a header of its own, with its buttons, rather than a list of one
@@ -404,7 +404,7 @@ entities:
 | `entities` | list | the ones found | The devices shown, in this order. An item is an entity id, or an object with `entity` and its options, which its unfolded card then has too: `name`, `hidden: true` (kept in the list, not shown), `picture` (the drawing of another type of appliance), `kind`, `brand`, `entities` (its entity overrides), `show_controls`… |
 | `exclude` | list | | Devices left out of the ones found (YAML only) |
 | `title` | string | the room's name | Card title |
-| `sort` | string | `state`, or `config` with `entities` | `state` (what asks for something, is done or runs first), `config` (the order of the list) or `name` |
+| `sort` | string | `state`, or `config` with `entities` | `state` (what asks for something, is done or runs first), `config` (the order of the list) or `name`. The tiles keep their places for a minute after they moved or the card was touched, and while one is unfolded: never under a finger about to tap again. |
 | `columns` | number | `2` | Tiles in a row, 1 to 4; one on a very narrow card |
 | `illustration` | boolean | `true` | The illustrated header (`false`: the plain header) |
 | `illustration_theme` | string | `auto` | `auto` (night with a dark theme), `day` or `night` |
