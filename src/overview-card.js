@@ -35,6 +35,11 @@ export class ApplianceOverviewCard extends OvCard {
     .banner .bart { --hc-color: var(--c); right: 14px; }
     .banner:has(> .acts) .bart { right: 42px; }`;
 
+  // The drawings a device of `entities` can have, for a page that lets them be chosen (see the editor).
+  static pictures(asked) {
+    return ApplianceOverviewCardEditor.pictures(asked);
+  }
+
   _t(key, vars = {}) {
     const lang = hcLang(this._config?.language || this._hass?.language || document.documentElement.lang);
     return String(hcT(lang, OWN_LABELS[key] || key)).replace(/\{(\w+)\}/g, (all, k) => vars[k] ?? all);
