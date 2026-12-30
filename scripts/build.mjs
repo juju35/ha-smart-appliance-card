@@ -32,10 +32,10 @@ const out = src
 const target = `${root}dist/${FILE}`;
 mkdirSync(`${root}dist`, { recursive: true });
 writeFileSync(target, out);
-// Same file under the 1.x name, attached to the releases for manual installs moving from ha-home-connect-card.
-writeFileSync(`${root}dist/${LEGACY}`, out);
+// The former name, for the resources that still point to it: a line that loads the card, which must be beside it.
+writeFileSync(`${root}dist/${LEGACY}`, `import("./smart-appliance-card.js?v=${pkg.version}").catch((err) => console.error("home-connect-card.js only loads smart-appliance-card.js, which must be in the same folder", err));\n`);
 console.log(`Built dist/${FILE} (${(out.length / 1024).toFixed(1)} KB)`);
 
 // Translations: English stays in the bundle, each other language goes to dist/smart-appliance-card.i18n.<lang>.js,
 // fetched when a card needs it (scripts/i18n-split.mjs).
-if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) splitDist(`${root}dist`, "smart-appliance-card.js", { version: pkg.version, aliases: ["home-connect-card.js"] });
+if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) splitDist(`${root}dist`, "smart-appliance-card.js", { version: pkg.version });

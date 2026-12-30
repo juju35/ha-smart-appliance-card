@@ -4,6 +4,7 @@
 
 ### Performance
 - The JavaScript files of the release are minified: they are about a quarter smaller, so dashboards download and read them faster. Nothing else changes.
+- `home-connect-card.js`, the former name of the file, is no longer a full copy of the card: it only loads `smart-appliance-card.js`. With the Marketplace, nothing to do; after a manual install that still uses the former name, copy `smart-appliance-card.js` into the same folder too.
 
 ## 2.28.0 - 2026-12-30
 

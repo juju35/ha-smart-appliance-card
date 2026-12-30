@@ -152,7 +152,7 @@ The repository was renamed from `ha-home-connect-card` to `ha-smart-appliance-ca
 - `/local/community/ha-home-connect-card/smart-appliance-card.js` for an existing install updated in place,
 - `/local/community/ha-smart-appliance-card/smart-appliance-card.js` for a new install (or after uninstalling the card and adding `https://github.com/juju35/ha-smart-appliance-card` again from a link in the Marketplace),
 
-and remove the former `home-connect-card.js` resource. A resource pointing to a file that isn't there shows `Custom element doesn't exist: smart-appliance-card`. For a manual install, replace the file and the resource URL as above; the releases still carry a `home-connect-card.js` copy for the transition. Dashboards using `custom:home-connect-*-card` keep working: the former types stay registered (see [Legacy card types](#legacy-card-types)).
+and remove the former `home-connect-card.js` resource. A resource pointing to a file that isn't there shows `Custom element doesn't exist: smart-appliance-card`. For a manual install, replace the file and the resource URL as above; the releases still carry a small `home-connect-card.js` for the transition, which only loads `smart-appliance-card.js` from the same folder: install both. Dashboards using `custom:home-connect-*-card` keep working: the former types stay registered (see [Legacy card types](#legacy-card-types)).
 
 ## Configuration
 
