@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.29.1 - 2027-01-02
+
+### Fixes
+- **Appliances that can't be turned off remotely**: the first refusal is remembered by the browser, so the power button no longer comes back at each reload to fail again. It is hidden while the appliance is on, instead of greyed out, and still turns it on. Also in the overview and in a room of House Card.
+- A Home Connect error that only mentions the standby mode is no longer taken for such a refusal: the button stays.
+
 ## 2.29.0 - 2027-01-01
 
 ### Features

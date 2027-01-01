@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import vm from "node:vm";
 import { sources } from "./source.mjs";
 
-export function loadCard(file, names) {
+export function loadCard(file, names, globals = {}) {
   const src = (sources[file] ?? readFileSync(fileURLToPath(new URL(`../src/${file}`, import.meta.url)), "utf8"));
   const registry = new Map();
   const sandbox = {
@@ -53,6 +53,7 @@ export function loadCard(file, names) {
     // The current global timers, so node:test mock timers apply to the card too.
     setTimeout: (...args) => globalThis.setTimeout(...args),
     clearTimeout: (id) => globalThis.clearTimeout(id),
+    ...globals,
   };
   sandbox.window = sandbox;
   // The current global Date, so node:test mock timers apply to the card too.
