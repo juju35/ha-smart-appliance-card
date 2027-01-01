@@ -5,7 +5,7 @@
 // then moved the page. Form controls get their live value too (an attribute alone no longer moves a used <select>).
 // A custom element (ha-icon, ha-card…) may set attributes on itself (a style, a state): it only loses those the
 // previous render gave it (hcTplAttrs) and are no longer in this one.
-import { HC_CYCLE_ACTIVE, HC_CYCLE_HISTORY, HC_CYCLE_REFRESH, HC_DOOR_GRACE, HC_DOOR_HISTORY, HC_ERROR_TIMEOUT, HC_NO_POWER_OFF, HC_RETRYABLE, HC_RETRY_DELAY, hcCycleEnergy, hcDelay, hcErrText, hcEsc, hcLang, hcLocale, hcNoPowerOff, hcSince, hcT } from "./i18n-helpers.js";
+import { HC_CYCLE_ACTIVE, HC_CYCLE_HISTORY, HC_CYCLE_REFRESH, HC_DOOR_GRACE, HC_DOOR_HISTORY, HC_ERROR_TIMEOUT, HC_NO_POWER_OFF, HC_RETRYABLE, HC_RETRY_DELAY, hcCycleEnergy, hcDelay, hcErrText, hcEsc, hcLang, hcLocale, hcNoPowerOff, hcRefusedOff, hcSince, hcT } from "./i18n-helpers.js";
 import { HC_BEAN_DOSE, HC_BEVERAGES, HC_COFFEE_DAYS, HC_COFFEE_REFRESH, HC_DESCALE_EVERY, HC_HOPPER_CAPACITY, HC_TANK_CAPACITY, HC_WATER_DOSE, HC_ALERT_ON, hcAlarmText, HC_WASHDATA_OWN_LABEL, HC_ALL_ROLES, HC_ART, HC_ART_OPEN, HC_BRAND_LOGOS, HC_CMD_PRESS, HC_CMD_SELECTS, HC_CMD_TOGGLES, HC_COLD, HC_CUSTOM_ALERT_ON, HC_FREEZER_WORDS, HC_HON_DISHWASHER_LABELS, HC_HOT, HC_NO_PHASE, HC_OPERATION_OPTIONS, HC_PROFILES, HC_PX, HC_STATE_COLORS, HC_TOO_WARM, hcBrand, hcChip, hcCustomAlerts, hcDeviceRoles, hcFindDevice, hcFocusKey, hcHumanize, hcKindOf, hcMinutes, hcNormState, hcOwnEntities, hcPhaseOf, hcPicture, hcRows, hcTempPairs } from "./appliance-profiles.js";
 import { hcCoffeeDays, hcCoffeePace, hcDayStart, hcGrams, hcZone } from "./coffee.js";
 import { HC_BANNER_DROP, HC_BANNER_STYLE, HC_ICON_COLORS, HC_LAUNDRY, HC_SCENES, hcSceneOf, PILL_GAP_PX, PILL_GROUND_PX, hcIsNight } from "./illustrated-header.js";
@@ -991,12 +991,11 @@ export class HomeConnectBaseCard extends HTMLElement {
       if ((!running || ab.cmdOff) && !ab.remoteOk && btns.length) controls += `<div class="hint"><ha-icon icon="mdi:information-outline"></ha-icon>${this._t('remote_start_off')}</div>`;
     }
 
-    // Once an appliance refused to turn off, the button only serves to turn it on.
+    // Once an appliance refused to turn off, the button only serves to turn it on: none while it is on.
     var noOff = powerOn && hcNoPowerOff.has(this._powerKey(r));
     var powerBusy = this._pending.has(ent.power);
-    var powerTitle = this._t(noOff ? 'power_off_unsupported' : 'power');
-    var powerBtn = c.show_power && ent.power && online
-      ? `<button class="power${powerOn ? ' on' : ''}" data-action="power" title="${hcEsc(powerTitle)}" aria-label="${this._t('power')}" aria-pressed="${!!powerOn}"${noOff || powerBusy ? ' disabled' : ''}><ha-icon icon="mdi:power"></ha-icon></button>`
+    var powerBtn = c.show_power && ent.power && online && !noOff
+      ? `<button class="power${powerOn ? ' on' : ''}" data-action="power" title="${hcEsc(this._t('power'))}" aria-label="${this._t('power')}" aria-pressed="${!!powerOn}"${powerBusy ? ' disabled' : ''}><ha-icon icon="mdi:power"></ha-icon></button>`
       : '';
 
     var errorHtml = this._error
@@ -2193,7 +2192,7 @@ export class HomeConnectBaseCard extends HTMLElement {
         await this._call('switch', on ? 'turn_off' : 'turn_on', { entity_id: id });
       } catch (err) {
         var noOff = on && HC_NO_POWER_OFF.test(hcErrText(err));
-        if (noOff) hcNoPowerOff.add(key);
+        if (noOff) hcRefusedOff(key);
         this._showError(noOff ? 'power_off_unsupported' : 'power_failed', err);
       }
     });

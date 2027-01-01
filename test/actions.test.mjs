@@ -155,7 +155,7 @@ test("options: a failed reload restores the original program and shows a message
   assert.match(c.shadowRoot.innerHTML, /Le programme d&#39;origine n&#39;a pas pu être rétabli/);
 });
 
-test("power: an appliance that can't be turned off gets a message, then a disabled button while on", async () => {
+test("power: an appliance that can't be turned off gets a message, then no button while on", async () => {
   const hass = mockHass({ deviceId: "d-power", responses: ["Lave-linge does not support turning off or entering standby mode"] });
   const c = card(hass);
   click(c, "power");
@@ -163,20 +163,45 @@ test("power: an appliance that can't be turned off gets a message, then a disabl
   assert.equal(hass.calls.length, 1);
   let html = c.shadowRoot.innerHTML;
   assert.match(html, /Cet appareil ne peut pas être éteint à distance\./);
-  assert.match(html, /data-action="power"[^>]* disabled>/);
-  click(c, "power");
+  assert.doesNotMatch(html, /data-action="power"/);
+  c._power();
   await flush();
   assert.equal(hass.calls.length, 1);
   // Turning it on still works.
   hass.states["switch.wm_alimentation"] = st("off");
   c.hass = { ...hass, states: { ...hass.states } };
   html = c.shadowRoot.innerHTML;
+  assert.match(html, /data-action="power"/);
   assert.doesNotMatch(html, /data-action="power"[^>]* disabled/);
   click(c, "power");
   await flush();
   assert.equal(hass.calls.length, 2);
   assert.deepEqual({ ...hass.calls[1] }, { domain: "switch", service: "turn_on", data: hass.calls[1].data, target: undefined, notifyOnError: false });
   assert.equal(hass.calls[1].data.entity_id, "switch.wm_alimentation");
+});
+
+test("power: a refusal is remembered after a reload, an error that only names the standby mode is not", async () => {
+  const kept = new Map();
+  const localStorage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) };
+  const page = () => loadCard("smart-appliance-card.js", ["HomeConnectWasherCard", "hcNoPowerOff", "hcRefusedOff"], { localStorage });
+  const first = page();
+  assert.equal(first.hcNoPowerOff.size, 0);
+  // Another tab wrote its own since
+  page().hcRefusedOff("d-other");
+  first.hcRefusedOff("d-kept");
+  assert.deepEqual([...page().hcNoPowerOff].sort(), ["d-kept", "d-other"]);
+  // What can't be read is as nothing
+  for (const bad of ["{", "null", "{}"]) {
+    kept.set([...kept.keys()][0], bad);
+    assert.equal(page().hcNoPowerOff.size, 0);
+  }
+
+  const hass = mockHass({ deviceId: "d-unsure", responses: ["Unable to turn off Lave-linge because its support for turning off or entering standby mode could not be determined"] });
+  const c = card(hass);
+  click(c, "power");
+  await flush();
+  assert.match(c.shadowRoot.innerHTML, /data-action="power"/);
+  assert.doesNotMatch(c.shadowRoot.innerHTML, /ne peut pas être éteint à distance/);
 });
 
 // A service call that stays pending until the test settles it.

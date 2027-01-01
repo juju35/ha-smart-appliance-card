@@ -41,9 +41,26 @@ export function hcErrText(err) {
 export var HC_RETRYABLE = /BadRequest|WrongOperationState|\b40[09]\b/;
 export var HC_RETRY_DELAY = 3000;
 export var HC_ERROR_TIMEOUT = 10000;
-export var HC_NO_POWER_OFF = /does not support turning off|standby/i;
-// Appliances that refused to be turned off, remembered for this page only.
-export var hcNoPowerOff = new Set();
+// Only what says it never can: Home Connect names the standby mode in errors that pass, too.
+export var HC_NO_POWER_OFF = /does not support turning off/i;
+// Appliances that refused to be turned off, remembered by the browser (for this page only when it stores nothing).
+var HC_NO_OFF_STORE = 'smart-appliance-card:no-power-off';
+export function hcStoredNoOff() {
+  try {
+    var list = JSON.parse(localStorage.getItem(HC_NO_OFF_STORE));
+    return Array.isArray(list) ? list : [];
+  } catch {
+    return [];
+  }
+}
+export var hcNoPowerOff = new Set(hcStoredNoOff());
+export function hcRefusedOff(key) {
+  hcNoPowerOff.add(key);
+  try {
+    // With what another tab wrote since
+    localStorage.setItem(HC_NO_OFF_STORE, JSON.stringify([...new Set([...hcStoredNoOff(), ...hcNoPowerOff])]));
+  } catch { /* Kept for this page */ }
+}
 
 // A door that moves this soon after the program ends is the appliance unlocking it, not someone opening it.
 export var HC_DOOR_GRACE = 60000;
