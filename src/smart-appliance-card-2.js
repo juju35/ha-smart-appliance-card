@@ -7,7 +7,7 @@ import { HomeConnectDishwasherMiniCard, HomeConnectWasherMiniCard, SmartApplianc
 import { ROOM_TYPES } from "./room-scene.js";
 import { ApplianceOverviewCard, ApplianceOverviewCardEditor } from "./overview-card.js";
 
-export var HC_EDITOR_DEFAULTS = { illustration: true, illustration_theme: 'auto', room_type: 'default', show_title: true, show_subtitle: true, show_program: true, show_controls: true, show_options: true, show_alerts: true, show_power: true, show_energy: true, show_water: true, show_settings: true, zoom: true };
+export var HC_EDITOR_DEFAULTS = { illustration: true, animations: true, illustration_theme: 'auto', room_type: 'default', show_title: true, show_subtitle: true, show_program: true, show_controls: true, show_options: true, show_alerts: true, show_power: true, show_energy: true, show_water: true, show_settings: true, zoom: true };
 
 export class HomeConnectCardEditor extends HTMLElement {
   setConfig(config) {
@@ -60,6 +60,7 @@ export class HomeConnectCardEditor extends HTMLElement {
       {
         type: 'grid', name: '', schema: [
           { name: 'illustration', selector: { boolean: {} } },
+          { name: 'animations', selector: { boolean: {} } },
           { name: 'illustration_theme', selector: { select: { mode: 'dropdown', options: ['auto', 'day', 'night'].map((v) => ({ value: v, label: t(`theme_${v}`) })) } } },
           { name: 'room_type', selector: { select: { mode: 'dropdown', options: ['default', ...ROOM_TYPES].map((v) => ({ value: v, label: t(`room_${v}`) })) } } },
         ],

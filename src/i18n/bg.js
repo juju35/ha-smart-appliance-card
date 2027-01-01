@@ -151,6 +151,7 @@ export default {
   ed_energy_price_entity: 'Сензор за цена на енергията',
   ed_energy_price_entity_helper: 'Вместо фиксирана цена: сензор във валута/kWh (текуща тарифа, Tempo…)',
   ed_zoom: 'Бутон за подробности',
+  ed_animations: 'Анимации',
   ed_illustration: 'Илюстрация',
   ed_illustration_theme: 'Тема на илюстрацията',
   theme_auto: 'Автоматично (следва темата)',

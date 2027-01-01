@@ -246,6 +246,7 @@ entities:
 | `brand` | both | Auto | Brand for the badge and button colour when the integration doesn't give it: `bosch`, `siemens`, `neff`, `gaggenau`, `constructa`, `miele`, `samsung`, `lg`, `whirlpool`, `maytag`, `kitchenaid`, `consul`, `liebherr` |
 | `icon` | both | Appliance icon | The header's round icon; with `illustration: false`, it also replaces the appliance illustration |
 | `illustration` | both | `true` | Illustrated header (both cards): the appliance in its room (laundry room or kitchen) on a tiled floor, its icon tinted by the state and the brand's logo on it. `false` keeps the classic header |
+| `animations` | both | `true` | The animations and the transitions: `false` stops everything that moves in this card, as the reduced motion setting of the system does for all of them |
 | `illustration_theme` | both | `auto` | Illustrated header, both cards: `auto` (follows the Home Assistant theme: night with a dark theme, day with a light theme), `day` or `night` |
 | `room_type` | both | — | The room behind the appliance of the illustrated header. Not set: a laundry room for washers, dryers and the Styler, a kitchen for the others. `none`: a plain wall; or a room, with its walls, its floor and its furniture: `living`, `kitchen`, `dining`, `bedroom`, `kids`, `nursery`, `teen`, `guest`, `bathroom`, `toilets`, `hallway`, `entry`, `office`, `laundry`, `garage`, `workshop`, `cellar`, `attic`, `cinema`, `gym`, `games`, `loggia`, `veranda`, `terrace`, `garden`, `pool` |
 | `show_program` | both | `true` | Show the program picker |
@@ -411,6 +412,7 @@ entities:
 | `columns` | number | `2` | Tiles in a row, 1 to 4; one on a very narrow card |
 | `fold` | boolean / `auto` | — | Folds the card on its header, with the button of the mini cards: `true` folded, `false` unfolded, `auto` unfolded when an appliance is running, or something is wrong. A single device then has the header of a list. Not set, nothing folds. **YAML only** |
 | `illustration` | boolean | `true` | The illustrated header (`false`: the plain header) |
+| `animations` | boolean | `true` | The animations and the transitions: `false` stops everything that moves in this card, as the reduced motion setting of the system does for all of them |
 | `illustration_theme` | string | `auto` | `auto` (night with a dark theme), `day` or `night` |
 | `room_type` | string | `default` | The room of the header, as on the other cards |
 | `language` | string | Home Assistant's | The card's language |

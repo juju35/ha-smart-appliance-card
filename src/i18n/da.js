@@ -151,6 +151,7 @@ export default {
   ed_energy_price_entity: 'Energiprissensor',
   ed_energy_price_entity_helper: 'I stedet for en fast pris: en sensor i valuta/kWh (aktuel tarif, Tempo…)',
   ed_zoom: 'Detaljeknap',
+  ed_animations: 'Animationer',
   ed_illustration: 'Illustration',
   ed_illustration_theme: 'Illustrationstema',
   theme_auto: 'Automatisk (følger temaet)',
