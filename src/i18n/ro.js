@@ -151,6 +151,7 @@ export default {
   ed_energy_price_entity: 'Senzor de preț al energiei',
   ed_energy_price_entity_helper: 'În locul unui preț fix: un senzor în monedă/kWh (tariful curent, Tempo…)',
   ed_zoom: 'Buton de detalii',
+  ed_animations: 'Animații',
   ed_illustration: 'Ilustrație',
   ed_illustration_theme: 'Tema ilustrației',
   theme_auto: 'Automat (urmează tema)',

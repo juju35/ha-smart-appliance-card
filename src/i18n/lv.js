@@ -151,6 +151,7 @@ export default {
   ed_energy_price_entity: 'Enerģijas cenas sensors',
   ed_energy_price_entity_helper: 'Fiksētas cenas vietā: sensors valūtā/kWh (pašreizējais tarifs, Tempo…)',
   ed_zoom: 'Detaļu poga',
+  ed_animations: 'Animācijas',
   ed_illustration: 'Ilustrācija',
   ed_illustration_theme: 'Ilustrācijas tēma',
   theme_auto: 'Automātiski (atbilstoši tēmai)',

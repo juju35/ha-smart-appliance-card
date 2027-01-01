@@ -151,6 +151,7 @@ export default {
   ed_energy_price_entity: 'Датчик цены энергии',
   ed_energy_price_entity_helper: 'Вместо фиксированной цены: датчик в валюте/кВт·ч (текущий тариф, Tempo…)',
   ed_zoom: 'Кнопка подробностей',
+  ed_animations: 'Анимации',
   ed_illustration: 'Иллюстрация',
   ed_illustration_theme: 'Тема иллюстрации',
   theme_auto: 'Автоматически (по теме)',

@@ -151,6 +151,7 @@ export default {
   ed_energy_price_entity: 'Senzor ceny energie',
   ed_energy_price_entity_helper: 'Místo pevné ceny: senzor v měně/kWh (aktuální sazba, Tempo…)',
   ed_zoom: 'Tlačítko podrobností',
+  ed_animations: 'Animace',
   ed_illustration: 'Ilustrace',
   ed_illustration_theme: 'Motiv ilustrace',
   theme_auto: 'Automaticky (podle motivu)',

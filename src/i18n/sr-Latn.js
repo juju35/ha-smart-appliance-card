@@ -151,6 +151,7 @@ export default {
   ed_energy_price_entity: 'Senzor cene energije',
   ed_energy_price_entity_helper: 'Umesto fiksne cene: senzor u valuti/kWh (trenutna tarifa, Tempo…)',
   ed_zoom: 'Dugme za detalje',
+  ed_animations: 'Animacije',
   ed_illustration: 'Ilustracija',
   ed_illustration_theme: 'Tema ilustracije',
   theme_auto: 'Automatski (prati temu)',

@@ -151,6 +151,7 @@ export default {
   ed_energy_price_entity: 'Energiaár-érzékelő',
   ed_energy_price_entity_helper: 'Rögzített ár helyett: pénznem/kWh érzékelő (aktuális tarifa, Tempo…)',
   ed_zoom: 'Részletek gomb',
+  ed_animations: 'Animációk',
   ed_illustration: 'Illusztráció',
   ed_illustration_theme: 'Illusztráció témája',
   theme_auto: 'Automatikus (a témát követi)',

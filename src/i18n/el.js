@@ -151,6 +151,7 @@ export default {
   ed_energy_price_entity: 'Αισθητήρας τιμής ενέργειας',
   ed_energy_price_entity_helper: 'Αντί για σταθερή τιμή: αισθητήρας σε νόμισμα/kWh (τρέχον τιμολόγιο, Tempo…)',
   ed_zoom: 'Κουμπί λεπτομερειών',
+  ed_animations: 'Κινούμενα σχέδια',
   ed_illustration: 'Εικονογράφηση',
   ed_illustration_theme: 'Θέμα εικονογράφησης',
   theme_auto: 'Αυτόματο (ακολουθεί το θέμα)',

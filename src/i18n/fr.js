@@ -152,6 +152,7 @@ export default {
   ed_energy_price_entity: 'Capteur de prix de l\'énergie',
   ed_energy_price_entity_helper: 'À la place d\'un prix fixe : un capteur en devise/kWh (tarif du moment, Tempo…)',
   ed_zoom: 'Bouton détail',
+  ed_animations: 'Animations',
   ed_illustration: 'Illustration',
   ed_illustration_theme: 'Thème de l\'illustration',
   theme_auto: 'Automatique (suit le thème)',

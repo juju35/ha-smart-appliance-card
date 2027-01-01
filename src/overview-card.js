@@ -11,7 +11,7 @@ const REST = "var(--secondary-text-color, #9e9e9e)";
 const WARN = "var(--warning-color, #ffa600)";
 const RANKS = { error: 6, aborting: 6, actionrequired: 5, finished: 4, run: 3, pause: 3, delayedstart: 2 };
 // The labels the full card's editor already has.
-const OWN_LABELS = { illustration: "ed_illustration", illustration_theme: "ed_illustration_theme", room_type: "ed_room_type", ov_none: "no_device" };
+const OWN_LABELS = { illustration: "ed_illustration", animations: "ed_animations", illustration_theme: "ed_illustration_theme", room_type: "ed_room_type", ov_none: "no_device" };
 const icon = (name) => `<ha-icon icon="${hcEsc(name)}"></ha-icon>`;
 // The words of a chip, drawn as HTML by the card.
 const wordsOf = (chip) => {
@@ -23,7 +23,7 @@ const wordsOf = (chip) => {
 export class ApplianceOverviewCard extends OvCard {
   static tag = "smart-appliance-overview-card";
   static full = "smart-appliance-card";
-  static defaults = { illustration: true, illustration_theme: "auto", room_type: "default", columns: 2 };
+  static defaults = { illustration: true, animations: true, illustration_theme: "auto", room_type: "default", columns: 2 };
   static styles = `${HC_PICTURE_STYLE}${HC_BANNER_STYLE.replace(/<\/?style>/g, "")}
     ha-icon { display: inline-flex; }
     .pic .picture { width: 41px; height: 48px; --hc-color: var(--t); }
@@ -61,8 +61,8 @@ export class ApplianceOverviewCard extends OvCard {
   // The full card, never shown: it reads the appliance, sends its commands and draws it.
   _reader(conf) {
     const { hidden, ...rest } = conf;
-    const { language, room_type, illustration_theme } = this._config;
-    const config = { type: "custom:smart-appliance-card", language, room_type, illustration_theme, ...rest, show_energy: false, show_water: false, show_settings: false, icon: undefined };
+    const { language, room_type, illustration_theme, animations } = this._config;
+    const config = { type: "custom:smart-appliance-card", language, room_type, illustration_theme, animations, ...rest, show_energy: false, show_water: false, show_settings: false, icon: undefined };
     const key = JSON.stringify(config);
     const readers = (this._readers ||= new Map());
     let card = readers.get(conf.entity);
@@ -207,6 +207,7 @@ export const ApplianceOverviewCardEditor = ovEditor({
     { name: "sort", selector: choice(["config", "state", "name"], (v) => tr(`ov_sort_${v}`)) },
     { name: "columns", selector: { number: { min: 1, max: 4, mode: "slider" } } },
     { name: "illustration", selector: { boolean: {} } },
+    { name: "animations", selector: { boolean: {} } },
     { name: "illustration_theme", selector: choice(["auto", "day", "night"], (v) => tr(`theme_${v}`)) },
     { name: "room_type", selector: choice(["default", ...ROOM_TYPES], (v) => tr(`room_${v}`)) },
   ],

@@ -151,6 +151,7 @@ export default {
   ed_energy_price_entity: 'Sensor de preço da energia',
   ed_energy_price_entity_helper: 'Em vez de um preço fixo: um sensor em moeda/kWh (tarifa atual, Tempo…)',
   ed_zoom: 'Botão de detalhe',
+  ed_animations: 'Animações',
   ed_illustration: 'Ilustração',
   ed_illustration_theme: 'Tema da ilustração',
   theme_auto: 'Automático (segue o tema)',

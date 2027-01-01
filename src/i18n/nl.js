@@ -151,6 +151,7 @@ export default {
   ed_energy_price_entity: 'Energieprijssensor',
   ed_energy_price_entity_helper: 'In plaats van een vaste prijs: een sensor in valuta/kWh (huidig tarief, Tempo…)',
   ed_zoom: 'Detailknop',
+  ed_animations: 'Animaties',
   ed_illustration: 'Illustratie',
   ed_illustration_theme: 'Thema van de illustratie',
   theme_auto: 'Automatisch (volgt het thema)',
