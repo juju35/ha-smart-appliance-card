@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.30.0 - 2027-01-02
 
 ### Features
 - **Overview: three counters**: the appliances with a fault, those that ask for a care and those offline are counted apart under the header (#179).
