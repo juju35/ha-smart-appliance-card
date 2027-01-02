@@ -239,5 +239,9 @@ export default {
   ov_n_run: "Darbojas: {n}",
   ov_n_done: "Pabeigts: {n}",
   ov_n_check: "Jāpārbauda: {n}",
+  ov_n_fault: "Kļūda: {n}",
+  ov_n_upkeep: "Apkope: {n}",
+  ov_n_off: "Bezsaistē: {n}",
+  last_alert: "Pēdējais zināmais brīdinājums: {a}",
   ov_idle: "Nekas nedarbojas",
 };

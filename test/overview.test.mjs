@@ -334,3 +334,51 @@ live("the drawings of a device, for a page that lets them be chosen: those of th
   assert.equal(r.same, r.auto, "the one it has by itself, whatever is set");
   assert.ok(r.list.length > 5 && r.list.every((x) => r.options.includes(x.option) && x.value && x.label && /<(svg|img)/.test(x.art)));
 });
+
+live("overview: a fault, a care and an appliance offline are counted apart, its last alert kept (#179)", TAG, {}, async (page) => {
+  const read = () => page.evaluate(() => {
+    const r = window.el.shadowRoot;
+    return { counts: [...r.querySelectorAll(".cnt")].map((x) => `${x.className} ${x.textContent}`), tiles: [...r.querySelectorAll(".tile")].map((x) => [x.dataset.id, x.className.includes("na"), x.querySelector("small").textContent]) };
+  });
+  assert.deepEqual((await read()).counts, []);
+  await page.evaluate(() => {
+    const h = window.el.hass ?? window.el._hass;
+    const s = (id, state) => ({ entity_id: id, state, attributes: { friendly_name: id }, last_changed: new Date().toISOString(), last_updated: new Date().toISOString() });
+    const ent = (id, device, key) => ({ entity_id: id, area_id: "hall", device_id: device, platform: "home_connect", translation_key: key });
+    const off = Date.parse("2026-01-01T20:14:00Z") / 1000;
+    window.asked = 0;
+    const next = {
+      ...h,
+      states: { ...h.states, "sensor.wash_state": s("sensor.wash_state", "error"), "sensor.dish_state": s("sensor.dish_state", "unavailable"), "sensor.dish_salt": s("sensor.dish_salt", "unavailable"), "sensor.dish_progress": s("sensor.dish_progress", "unavailable") },
+      entities: { ...h.entities, "sensor.dish_salt": ent("sensor.dish_salt", "dish", "salt_nearly_empty") },
+      callWS: async (m) => {
+        if (m.type !== "history/history_during_period") return {};
+        window.asked++;
+        return { "sensor.dish_state": [{ s: "ready", lu: off - 9000 }, { s: "unavailable", lu: off + 60 }], "sensor.dish_salt": [{ s: "off", lu: off - 9000 }, { s: "present", lu: off }, { s: "unavailable", lu: off + 60 }] };
+      },
+    };
+    window.el.hass = next;
+    window.next = next;
+  });
+  await page.waitForTimeout(150);
+  const out = await read();
+  assert.deepEqual(out.counts, ["cnt fault Fault: 1", "cnt off Offline: 1"]);
+  const dish = out.tiles.find(([id]) => id.includes("dish"));
+  assert.equal(dish[1], true);
+  assert.match(dish[2], /^Unavailable · Last known alert: Salt nearly empty · .*Jan/);
+  // Read once; back, only what it sends counts.
+  const asked = await page.evaluate(() => {
+    window.el.hass = { ...window.next };
+    return window.asked;
+  });
+  assert.equal(asked, 1);
+  await page.evaluate(() => {
+    const s = structuredClone(window.next.states);
+    s["sensor.dish_state"].state = "ready";
+    s["sensor.dish_salt"].state = "present";
+    window.el.hass = { ...window.next, states: s };
+  });
+  const back = await read();
+  assert.deepEqual(back.counts, ["cnt fault Fault: 1", "cnt upkeep Maintenance: 1"]);
+  assert.doesNotMatch(back.tiles.find(([id]) => id.includes("dish"))[2], /Last known/);
+});

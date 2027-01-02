@@ -239,5 +239,9 @@ export default {
   ov_n_run: "Працює: {n}",
   ov_n_done: "Готово: {n}",
   ov_n_check: "Перевірити: {n}",
+  ov_n_fault: "Несправно: {n}",
+  ov_n_upkeep: "Обслуговування: {n}",
+  ov_n_off: "Офлайн: {n}",
+  last_alert: "Останнє відоме сповіщення: {a}",
   ov_idle: "Нічого не працює",
 };

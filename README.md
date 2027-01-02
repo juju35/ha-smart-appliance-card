@@ -191,7 +191,9 @@ Use either `device_id` (what the visual editor writes) or `entity` (any entity o
 `custom:smart-appliance-overview-card` — The appliances of `entities` (any entity of each one), else of `area`, else of the whole home, one animated tile each.
 
 - **On a tile**: an appliance at work takes the whole row, with its program, the time left and its progress; the others are small, with what they do, their temperatures or what they need (salt, a full tray, a door left open), in amber. Pause, resume, start (on a second tap) and power on where the appliance takes them; a tap on the rest unfolds the **full card** under its row, folded back by its cross, Escape, a second tap or a click elsewhere; a long press opens the device's dialog
-- **Illustrated header**, like the other cards': the appliance that asks for something, else the one that runs, in its kitchen or its laundry room, how many run or are done, and how many need something; `illustration: false` for the plain header
+- **Illustrated header**, like the other cards': the appliance that asks for something, else the one that runs, in its kitchen or its laundry room, how many run or are done; `illustration: false` for the plain header
+- **Three counters** under it, each shown only when it counts something: the appliances with a **fault** (an error, an alarm code, a fridge too warm), those that ask for a **care** (salt, rinse aid, a full tray, descaling, your own `alerts`), and those **offline**
+- **An appliance offline** keeps its *Last known alert* with its date, on its tile, its full card and its mini card: what it asked for when it was last heard. It counts neither as a fault nor as settled; once it is back, only what it sends tells. Read from Home Assistant's history, over ten days
 - **Finished** appliances come first, with the time since then while nobody has opened the door
 - **A single device** gets a header of its own, with its buttons, rather than a list of one
 - **Its visual editor** lists the devices: drag them in the order you want (or move them with ↑ and ↓), tap a picture to choose another one, hide one with its eye

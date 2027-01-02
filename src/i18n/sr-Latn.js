@@ -239,5 +239,9 @@ export default {
   ov_n_run: "Radi: {n}",
   ov_n_done: "Završeno: {n}",
   ov_n_check: "Za proveru: {n}",
+  ov_n_fault: "Kvar: {n}",
+  ov_n_upkeep: "Održavanje: {n}",
+  ov_n_off: "Van mreže: {n}",
+  last_alert: "Poslednje poznato upozorenje: {a}",
   ov_idle: "Ništa ne radi",
 };

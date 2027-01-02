@@ -239,5 +239,9 @@ export default {
   ov_n_run: "{n} működik",
   ov_n_done: "{n} kész",
   ov_n_check: "{n} ellenőrizendő",
+  ov_n_fault: "Hibás: {n}",
+  ov_n_upkeep: "Karbantartás: {n}",
+  ov_n_off: "Offline: {n}",
+  last_alert: "Utolsó ismert riasztás: {a}",
   ov_idle: "Semmi sem működik",
 };

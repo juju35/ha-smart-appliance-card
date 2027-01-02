@@ -239,5 +239,9 @@ export default {
   ov_n_run: "{n} în funcțiune",
   ov_n_done: "{n} terminate",
   ov_n_check: "{n} de verificat",
+  ov_n_fault: "Defecte: {n}",
+  ov_n_upkeep: "Întreținere: {n}",
+  ov_n_off: "Offline: {n}",
+  last_alert: "Ultima alertă cunoscută: {a}",
   ov_idle: "Nimic în funcțiune",
 };

@@ -239,5 +239,9 @@ export default {
   ov_n_run: "{n} i gang",
   ov_n_done: "{n} færdig",
   ov_n_check: "{n} skal tjekkes",
+  ov_n_fault: "Fejl: {n}",
+  ov_n_upkeep: "Vedligeholdelse: {n}",
+  ov_n_off: "Offline: {n}",
+  last_alert: "Sidst kendte advarsel: {a}",
   ov_idle: "Intet i gang",
 };

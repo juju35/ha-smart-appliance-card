@@ -239,5 +239,9 @@ export default {
   ov_n_run: "Beží: {n}",
   ov_n_done: "Hotovo: {n}",
   ov_n_check: "Skontrolovať: {n}",
+  ov_n_fault: "Porucha: {n}",
+  ov_n_upkeep: "Údržba: {n}",
+  ov_n_off: "Offline: {n}",
+  last_alert: "Posledné známe upozornenie: {a}",
   ov_idle: "Nič nebeží",
 };
