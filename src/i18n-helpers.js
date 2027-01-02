@@ -82,6 +82,19 @@ export function hcSince(rows, state) {
   return at != null && Number.isFinite(at) ? at : null;
 }
 
+// The last state an entity had before it was unreachable, and since when it had it: { state, at } (at: null when that is
+// before the history), null without one.
+export function hcLastKnown(rows) {
+  var known = (rows || []).filter((r) => ['unavailable', 'unknown', undefined].indexOf(r.s ?? r.state) < 0);
+  if (!known.length) return null;
+  var state = known[known.length - 1].s ?? known[known.length - 1].state;
+  var at = hcSince(known, state);
+  return { state: state, at: Number.isFinite(at) ? at : null };
+}
+
+// How far back the last alert of an appliance that is offline is looked for.
+export var HC_LAST_ALERT = 10 * 24 * 3600000;
+
 // How far back the energy of a cycle is looked for (see _cycleEnergy), and how often it is read again while one runs.
 export var HC_CYCLE_HISTORY = 24 * 3600000;
 export var HC_CYCLE_REFRESH = 5 * 60000;

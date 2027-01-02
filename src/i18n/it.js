@@ -239,5 +239,9 @@ export default {
   ov_n_run: "{n} in funzione",
   ov_n_done: "{n} finiti",
   ov_n_check: "{n} da controllare",
+  ov_n_fault: "In errore: {n}",
+  ov_n_upkeep: "Manutenzione: {n}",
+  ov_n_off: "Offline: {n}",
+  last_alert: "Ultimo avviso noto: {a}",
   ov_idle: "Niente in funzione",
 };

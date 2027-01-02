@@ -239,5 +239,9 @@ export default {
   ov_n_run: "{n} bezig",
   ov_n_done: "{n} klaar",
   ov_n_check: "{n} te controleren",
+  ov_n_fault: "Storing: {n}",
+  ov_n_upkeep: "Onderhoud: {n}",
+  ov_n_off: "Offline: {n}",
+  last_alert: "Laatst bekende melding: {a}",
   ov_idle: "Niets bezig",
 };

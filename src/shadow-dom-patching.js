@@ -5,8 +5,8 @@
 // then moved the page. Form controls get their live value too (an attribute alone no longer moves a used <select>).
 // A custom element (ha-icon, ha-card…) may set attributes on itself (a style, a state): it only loses those the
 // previous render gave it (hcTplAttrs) and are no longer in this one.
-import { HC_CYCLE_ACTIVE, HC_CYCLE_HISTORY, HC_CYCLE_REFRESH, HC_DOOR_GRACE, HC_DOOR_HISTORY, HC_ERROR_TIMEOUT, HC_NO_POWER_OFF, HC_RETRYABLE, HC_RETRY_DELAY, hcCycleEnergy, hcDelay, hcErrText, hcEsc, hcLang, hcLocale, hcNoPowerOff, hcRefusedOff, hcSince, hcT } from "./i18n-helpers.js";
-import { HC_BEAN_DOSE, HC_BEVERAGES, HC_COFFEE_DAYS, HC_COFFEE_REFRESH, HC_DESCALE_EVERY, HC_HOPPER_CAPACITY, HC_TANK_CAPACITY, HC_WATER_DOSE, HC_ALERT_ON, hcAlarmText, HC_WASHDATA_OWN_LABEL, HC_ALL_ROLES, HC_ART, HC_ART_OPEN, HC_BRAND_LOGOS, HC_CMD_PRESS, HC_CMD_SELECTS, HC_CMD_TOGGLES, HC_COLD, HC_CUSTOM_ALERT_ON, HC_FREEZER_WORDS, HC_HON_DISHWASHER_LABELS, HC_HOT, HC_NO_PHASE, HC_OPERATION_OPTIONS, HC_PROFILES, HC_PX, HC_STATE_COLORS, HC_TOO_WARM, hcBrand, hcChip, hcCustomAlerts, hcDeviceRoles, hcFindDevice, hcFocusKey, hcHumanize, hcKindOf, hcMinutes, hcNormState, hcOwnEntities, hcPhaseOf, hcPicture, hcRows, hcTempPairs } from "./appliance-profiles.js";
+import { HC_CYCLE_ACTIVE, HC_CYCLE_HISTORY, HC_CYCLE_REFRESH, HC_DOOR_GRACE, HC_DOOR_HISTORY, HC_ERROR_TIMEOUT, HC_LAST_ALERT, HC_NO_POWER_OFF, HC_RETRYABLE, HC_RETRY_DELAY, hcCycleEnergy, hcDelay, hcErrText, hcEsc, hcLang, hcLastKnown, hcLocale, hcNoPowerOff, hcRefusedOff, hcSince, hcT } from "./i18n-helpers.js";
+import { HC_BEAN_DOSE, HC_BEVERAGES, HC_COFFEE_DAYS, HC_COFFEE_REFRESH, HC_DESCALE_EVERY, HC_HOPPER_CAPACITY, HC_TANK_CAPACITY, HC_WATER_DOSE, HC_ALERT_ROLES, hcAsks, hcAlarmText, HC_WASHDATA_OWN_LABEL, HC_ALL_ROLES, HC_ART, HC_ART_OPEN, HC_BRAND_LOGOS, HC_CMD_PRESS, HC_CMD_SELECTS, HC_CMD_TOGGLES, HC_COLD, HC_CUSTOM_ALERT_ON, HC_FREEZER_WORDS, HC_HON_DISHWASHER_LABELS, HC_HOT, HC_NO_PHASE, HC_OPERATION_OPTIONS, HC_PROFILES, HC_PX, HC_STATE_COLORS, HC_TOO_WARM, hcBrand, hcChip, hcCustomAlerts, hcDeviceRoles, hcFindDevice, hcFocusKey, hcHumanize, hcKindOf, hcMinutes, hcNormState, hcOwnEntities, hcPhaseOf, hcPicture, hcRows, hcTempPairs } from "./appliance-profiles.js";
 import { hcCoffeeDays, hcCoffeePace, hcDayStart, hcGrams, hcZone } from "./coffee.js";
 import { HC_BANNER_DROP, HC_BANNER_STYLE, HC_ICON_COLORS, HC_LAUNDRY, HC_SCENES, hcSceneOf, PILL_GAP_PX, PILL_GROUND_PX, hcIsNight } from "./illustrated-header.js";
 import { fitRoom, roomBackdrop, roomTypeOf } from "./room-scene.js";
@@ -588,6 +588,40 @@ export class HomeConnectBaseCard extends HTMLElement {
     return null;
   }
 
+  // An appliance that is offline: what it asked for when it was last heard, and since when, from the recorder (read once
+  // each time it goes off). Neither a fault nor settled: only what it sends once back tells.
+  _lastAlert(ent, platform, kind) {
+    var roles = HC_ALERT_ROLES.map((a) => a[0]).filter((k) => this._st(ent[k]));
+    var ids = [ent.operation_state, ent.alarm_code].filter((id) => this._st(id)).concat(roles.map((k) => ent[k]));
+    if (!ids.length || !this._hass.callWS) return null;
+    var key = JSON.stringify(ids.map((id) => [id, this._st(id).last_changed]));
+    var h = this._offHist;
+    if (!h || h.key !== key) {
+      h = this._offHist = { key: key, rows: null };
+      this._hass.callWS({
+        type: 'history/history_during_period', start_time: new Date(Date.now() - HC_LAST_ALERT).toISOString(),
+        entity_ids: ids, minimal_response: true, no_attributes: true, significant_changes_only: false,
+      }).then((res) => {
+        if (this._offHist !== h) return;
+        h.rows = res;
+        this._sig = null;
+        this._update();
+        this._onRead?.();
+      }, () => {});
+    }
+    if (!h.rows) return null;
+    var found = [];
+    var add = (id, text) => { if (text) found.push({ text: text, at: hcLastKnown(h.rows[id]).at }); };
+    var op = hcLastKnown(h.rows[ent.operation_state]), alarm = hcLastKnown(h.rows[ent.alarm_code]);
+    if (op && ['error', 'aborting', 'actionrequired'].indexOf(hcNormState(platform, op.state, undefined, kind)) >= 0) add(ent.operation_state, this._t(`st_${hcNormState(platform, op.state, undefined, kind)}`));
+    if (alarm && alarm.state !== 'none') add(ent.alarm_code, this._t('alarm').replace('{a}', alarm.state.split(/,\s*/).map(hcAlarmText).join(', ')));
+    roles.forEach((k) => { if (hcAsks(k, hcLastKnown(h.rows[ent[k]])?.state)) add(ent[k], this._t(k)); });
+    if (!found.length) return null;
+    var x = found[0];
+    var when = x.at == null ? '' : new Intl.DateTimeFormat(this._locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(x.at));
+    return [x.text, when].filter(Boolean).join(' · ');
+  }
+
   // Energy (or water) of the running or last cycle, from the recorder (history of the operation state and the meters),
   // read again when the operation state changes and every few minutes while a cycle runs. Null until it answers.
   _cycleUse(ent, platform, meterId) {
@@ -899,23 +933,29 @@ export class HomeConnectBaseCard extends HTMLElement {
       var waterChip = this._waterChip(ent, r.platform);
       if (waterChip) chips.push(waterChip);
     }
+    // What is wrong, and what only asks for a care: counted apart by the overview.
+    var faults = [], upkeep = [];
     if (c.show_alerts) {
-      [['salt', 'mdi:shaker-outline'], ['rinse_aid', 'mdi:water-alert-outline'], ['bean_container', 'mdi:coffee-off-outline'],
-        ['water_tank', 'mdi:cup-water'], ['drip_tray', 'mdi:tray-full'], ['descale', 'mdi:water-opacity'], ['clean', 'mdi:spray-bottle'],
-        ['idos_1', 'mdi:cup-outline'], ['idos_2', 'mdi:cup-outline'], ['detergent_low', 'mdi:cup-outline'],
-        ['softener_low', 'mdi:flask-outline']].forEach((a) => {
-        var v = this._val(ent[a[0]]);
-        if (v === 'full' ? a[0] === 'drip_tray' : HC_ALERT_ON.indexOf(v) >= 0) chips.push(hcChip('chip warn', a[1], this._t(a[0]), ent[a[0]]));
+      HC_ALERT_ROLES.forEach((a) => {
+        if (hcAsks(a[0], this._val(ent[a[0]]))) upkeep.push(hcChip('chip warn', a[1], this._t(a[0]), ent[a[0]]));
       });
-      if (online) chips = chips.concat(this._tempAlerts(ent, kind, deviceName));
+      chips = chips.concat(upkeep);
+      if (online) faults = this._tempAlerts(ent, kind, deviceName);
       // The appliance's own alarm codes (LocalThings: DispenserOpen…), `none` when clear (#137).
       var alarm = this._val(ent.alarm_code);
       if (online && alarm && this._avail(ent.alarm_code) && alarm !== 'none') {
-        chips.push(hcChip('chip warn', 'mdi:alert-outline', hcEsc(this._t('alarm').replace('{a}', alarm.split(/,\s*/).map(hcAlarmText).join(', '))), ent.alarm_code));
+        faults.push(hcChip('chip warn', 'mdi:alert-outline', hcEsc(this._t('alarm').replace('{a}', alarm.split(/,\s*/).map(hcAlarmText).join(', '))), ent.alarm_code));
       }
-      chips = chips.concat(this._customAlerts());
+      var own_alerts = this._customAlerts();
+      chips = chips.concat(faults, own_alerts);
+      upkeep = upkeep.concat(own_alerts);
     }
-    if (!online) chips.push(`<span class="chip"><ha-icon icon="mdi:cloud-off-outline"></ha-icon>${this._t('offline')}</span>`);
+    var last = null;
+    if (!online) {
+      chips.push(`<span class="chip"><ha-icon icon="mdi:cloud-off-outline"></ha-icon>${this._t('offline')}</span>`);
+      last = c.show_alerts ? this._lastAlert(ent, r.platform, kind) : null;
+      if (last) chips.push(hcChip('chip extra', 'mdi:history', hcEsc(this._t('last_alert').replace('{a}', last)), ent.operation_state));
+    }
 
     // Program picker.
     var programHtml = '';
@@ -1049,7 +1089,8 @@ export class HomeConnectBaseCard extends HTMLElement {
     var banner = () => this._banner({ name, sub, status: pill, tone: pillTone, icon: profile.icon, art: illus, state, kind: look });
 
     // What the overview shows of the appliance.
-    this._view = { kind, look, name, state, status: pill, tone: pillTone, statusText, sub, program: progLabel, online, powerOn, running, progress, finish, startAt, icon: profile.icon, art: illus, chips };
+    this._view = { kind, look, name, state, status: pill, tone: pillTone, statusText, sub, program: progLabel, online, powerOn, running, progress, finish, startAt, icon: profile.icon, art: illus, chips,
+      faults: faults.length + (online && (state === 'error' || state === 'aborting') ? 1 : 0), upkeep: upkeep.length + (online && pillTone ? 1 : 0), last };
 
     if (this._compact()) {
       this._rows = hcRows(HC_PX.miniBase + (this._error ? HC_PX.error : 0));

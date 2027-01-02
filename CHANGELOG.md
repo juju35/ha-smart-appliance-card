@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Features
+- **Overview: three counters**: the appliances with a fault, those that ask for a care and those offline are counted apart under the header (#179).
+- **Offline appliances**: they keep their *Last known alert* with its date, in the overview, on the full card and on the mini card, counted neither as a fault nor as settled (#179).
+
 ## 2.29.1 - 2027-01-02
 
 ### Fixes

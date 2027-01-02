@@ -28,6 +28,12 @@ export class ApplianceOverviewCard extends OvCard {
     ha-icon { display: inline-flex; }
     .pic .picture { width: 41px; height: 48px; --hc-color: var(--t); }
     .pic .pbadge { min-width: 16px; right: -7px; }
+    .counts { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 0 0; }
+    .cnt { --k: var(--secondary-text-color, #727272); display: inline-flex; align-items: center; gap: 5px; padding: 1px 9px; border-radius: 12px; font-size: 12px; font-weight: 500; line-height: 20px;
+           background: color-mix(in srgb, var(--k) 14%, transparent); color: color-mix(in srgb, var(--k) 45%, var(--primary-text-color)); }
+    .cnt i { width: 7px; height: 7px; border-radius: 50%; background: var(--k); }
+    .cnt.fault { --k: var(--error-color, #db4437); } .cnt.upkeep { --k: var(--warning-color, #ffa600); }
+    .tile.na .txt small { white-space: normal; -webkit-line-clamp: none; display: block; }
     .banner > .ground { display: none; }
     .banner .wall { position: absolute; inset: 0; background: #eef3f4; }
     .banner .wall.sc-laundry { background: #e9f3f7; } .banner .wall.in-room { background: #f6ecdf; }
@@ -74,6 +80,8 @@ export class ApplianceOverviewCard extends OvCard {
       card._ovKey = key;
       readers.set(conf.entity, card);
     }
+    // The last alert of an appliance that is offline comes later, from the recorder.
+    card._onRead = () => this.isConnected && this._update();
     card.hass = this._hass;
     return card;
   }
@@ -96,6 +104,7 @@ export class ApplianceOverviewCard extends OvCard {
     const error = card._error ? this._t(card._error.key) : "";
     const alert = error || (v.tone ? v.status : "") || warnings[0] || "";
     const waits = v.state === "finished" && warnings.length;
+    const last = v.last ? this._t("last_alert").replace("{a}", v.last) : "";
     const calm = !RANKS[v.state];
     const actions = [];
     const button = (k, name, key, more = {}) => ({ k, icon: icon(name), label: this._t(key), ...more });
@@ -105,7 +114,7 @@ export class ApplianceOverviewCard extends OvCard {
       else if (v.state === "ready" && v.powerOn && card._cmd("start") && card._actionButtons(ent, v.state, false, true).remoteOk) actions.push(button("start", "mdi:play", "start", { sure: true, off: !!card._starting }));
       else if (v.state === "off" && ent.power && conf.show_power !== false) actions.push(button("power", "mdi:power", "power", { off: card._pending.has(ent.power) }));
     }
-    const what = error || waits ? alert : [runs && v.program ? v.program : v.statusText, time || (calm && alert) || extras.join(" · ")].filter(Boolean).join(" · ");
+    const what = error || waits ? alert : [runs && v.program ? v.program : v.statusText, time || (calm && alert) || last || extras.join(" · ")].filter(Boolean).join(" · ");
     return {
       id: conf.entity,
       conf,
@@ -114,19 +123,21 @@ export class ApplianceOverviewCard extends OvCard {
       runs,
       time,
       ticks: !!(v.finish && v.running) || !!v.startAt || !!waits,
-      alert,
+      alert: v.online ? alert : "",
+      // A fault, a care it asks for, or out of reach: one of them, the gravest that is sure.
+      count: !v.online ? "off" : v.faults || error ? "fault" : v.upkeep ? "upkeep" : "",
       area: this._areaOf(conf.entity),
       fullName: v.name,
       state: what,
       label: v.statusText,
-      sub: [waits || error ? alert : v.program, time, !waits && calm ? alert : "", extras.join(" · ")].filter(Boolean).join(" · ") || this._areaOf(conf.entity)?.name || "",
+      sub: last || [waits || error ? alert : v.program, time, !waits && calm ? alert : "", extras.join(" · ")].filter(Boolean).join(" · ") || this._areaOf(conf.entity)?.name || "",
       tone: error ? HC_STATE_COLORS.error : calm ? (alert && v.online ? WARN : REST) : HC_STATE_COLORS[v.state],
-      on: !calm || !!alert,
+      on: v.online && (!calm || !!alert),
       na: !v.online,
       // An error, or something it waits for.
       urgent: v.online && RANKS[v.state] > 4,
       rank: v.online ? RANKS[v.state] || (alert ? 1 : 0) : 0,
-      whole: runs && v.progress != null,
+      whole: (runs && v.progress != null) || !!last,
       kindName: this._t(v.look),
       pic: hcPicture(this._ownIds(v.art, conf.entity), v.state, true, card._lit, card._phase),
       actions,
@@ -143,7 +154,8 @@ export class ApplianceOverviewCard extends OvCard {
     const n = (test) => items.filter(test).length;
     const runs = n((x) => x.runs);
     const done = n((x) => x.v?.state === "finished");
-    const alerts = n((x) => x.alert && x.v?.state !== "finished");
+    // What neither is wrong nor asks for a care: a door left open, a program that waits for something.
+    const alerts = n((x) => x.alert && !x.count && x.v?.state !== "finished");
     const wrong = items.find((x) => x.rank > 4);
     const lead = wrong || items.find((x) => x.runs) || items.find((x) => x.v?.state === "finished");
     return {
@@ -151,7 +163,15 @@ export class ApplianceOverviewCard extends OvCard {
       status: wrong ? wrong.label : runs ? this._t("ov_n_run", { n: runs }) : done ? this._t("ov_n_done", { n: done }) : this._t("ov_idle"),
       tone: lead ? lead.tone : REST,
       sub: [this._t("ov_n_items", { n: items.length }), alerts ? this._t("ov_n_check", { n: alerts }) : ""].filter(Boolean).join(" · "),
+      counts: items.length > 1 ? ["fault", "upkeep", "off"].map((k) => [k, n((x) => (x.count || (!x.v && x.na ? "off" : "")) === k)]).filter(([, c]) => c) : [],
     };
+  }
+
+  // Under the header, the three told apart: what is wrong, what asks for a care, what is out of reach.
+  _head(h) {
+    const counts = h.sum.counts || [];
+    if (!counts.length) return super._head(h);
+    return `${super._head(h)}<div class="counts">${counts.map(([k, c]) => `<span class="cnt ${k}"><i></i>${hcEsc(this._t(`ov_n_${k}`, { n: c }))}</span>`).join("")}</div>`;
   }
 
   // The appliance that asks for something, else the one that runs, in its room.

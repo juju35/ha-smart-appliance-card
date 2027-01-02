@@ -239,5 +239,9 @@ export default {
   ov_n_run: "{n} igång",
   ov_n_done: "{n} klar",
   ov_n_check: "{n} att kontrollera",
+  ov_n_fault: "Fel: {n}",
+  ov_n_upkeep: "Underhåll: {n}",
+  ov_n_off: "Offline: {n}",
+  last_alert: "Senast kända varning: {a}",
   ov_idle: "Inget igång",
 };

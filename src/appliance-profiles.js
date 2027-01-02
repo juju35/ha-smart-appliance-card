@@ -309,6 +309,12 @@ export var HC_PLATFORMS = Object.keys(HC_PLATFORM_ROLES);
 // Switches of Home Connect Local that are appliance settings, not program options.
 export var HC_NOT_OPTIONS = ['switch_child_lock'];
 // Values of an alert entity (salt, rinse aid, coffee machine tanks) that call for a chip; `full` only on the drip tray.
+// The entities that ask for a refill, an emptying or a care, by role, with their icon; and when one does.
+export var HC_ALERT_ROLES = [['salt', 'mdi:shaker-outline'], ['rinse_aid', 'mdi:water-alert-outline'], ['bean_container', 'mdi:coffee-off-outline'],
+  ['water_tank', 'mdi:cup-water'], ['drip_tray', 'mdi:tray-full'], ['descale', 'mdi:water-opacity'], ['clean', 'mdi:spray-bottle'],
+  ['idos_1', 'mdi:cup-outline'], ['idos_2', 'mdi:cup-outline'], ['detergent_low', 'mdi:cup-outline'],
+  ['softener_low', 'mdi:flask-outline']];
+export var hcAsks = (role, v) => (v === 'full' ? role === 'drip_tray' : HC_ALERT_ON.indexOf(v) >= 0);
 export var HC_ALERT_ON = ['present', 'confirmed', 'on', 'empty', 'nearly_empty', 'not_inserted'];
 // States of a user's own alert entity that call for its chip, when the alert lists none: an on/off entity on, an event
 // present, a problem or a low level.
